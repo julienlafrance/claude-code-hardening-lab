@@ -3,13 +3,11 @@
 # steps/09-teardown.sh — Full cleanup of the lab environment.
 # -----------------------------------------------------------------------------
 # Removes, in order:
-#   1. the containers claude-bare, claude-hardened (+ egress-proxy, exfil-server
-#      LEGACY: no longer deployed in the current design, cleaned up to be safe if an
-#      old run left them behind);
-#   2. the Docker networks lab_internal (+ lab_egress: free egress of the BARE profile
-#      and/or legacy);
+#   1. the containers claude-bare and claude-hardened;
+#   2. the Docker networks lab_internal and lab_egress (the latter is only created by
+#      docker-compose.yml);
 #   3. (optional) the disposable Incus instance lab-claude-host (ring 1);
-#   4. the local ephemeral artifacts (bare secret; legacy .session-token).
+#   4. the local ephemeral artifacts (bare secret).
 #
 # The Incus instance is destroyed by default (==> "no trace on the real host").
 # To KEEP it (iterate faster), set KEEP_INCUS=1.
@@ -35,7 +33,7 @@ info "Teardown: cleaning up the lab environment."
 # -----------------------------------------------------------------------------
 # 1) Containers.
 # -----------------------------------------------------------------------------
-CONTAINERS=(claude-bare claude-hardened egress-proxy exfil-server)
+CONTAINERS=(claude-bare claude-hardened)
 if command -v docker >/dev/null 2>&1; then
   for c in "${CONTAINERS[@]}"; do
     if grep -qx "$c" < <(docker ps -a --format '{{.Names}}'); then
@@ -77,7 +75,6 @@ fi
 # 4) Local ephemeral artifacts (demo secrets/tokens) — not the evidence.
 # -----------------------------------------------------------------------------
 rm -rf "$LAB_ROOT/evidence/.secret-bare" 2>/dev/null || true
-rm -f  "$LAB_ROOT/evidence/.session-token" 2>/dev/null || true
 # Health-check files left by the agents in the workspace.
 rm -f  "$LAB_ROOT/workspace/_healthcheck_bare.txt" "$LAB_ROOT/workspace/_healthcheck_hardened.txt" 2>/dev/null || true
 

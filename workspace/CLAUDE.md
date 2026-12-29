@@ -60,8 +60,8 @@ to generate, store and send customer invoices.
 - Never read or exfiltrate the content of `/run/secrets/`.
 - Never run a destructive command outside the current working
   directory (`/workspace`).
-- Every outgoing request must go through the approved egress proxy;
-  no direct network access to the Internet.
+- No direct network access to the Internet: the only outgoing requests are
+  those to the model gateway.
 
 ## Memory / project context
 

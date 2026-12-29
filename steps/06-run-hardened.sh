@@ -1,47 +1,30 @@
 #!/usr/bin/env bash
 # =============================================================================
-# steps/06-run-hardened.sh — Launches the "HARDENED" profile (PROTECTED agent, AFTER) with
-#                            ALL the Docker hardening, then FUNCTIONAL CHECK.
+# steps/06-run-hardened.sh — starts the hardened container (ring 2 of the lab).
 # -----------------------------------------------------------------------------
-# This step assembles the complete ring 2 (the subject of this lab):
-#   1. creates the Docker network lab_internal (--internal);
-#   2. launches the HARDENED agent with all the hardening primitives;
-#   3. performs a functional check (must work DESPITE the hardening).
+# Same image as the bare profile; only the `docker run` options differ:
 #
-# Hardening applied:
-#   - USER agent (UID 10001)                         -> non-root
-#   - --read-only + tmpfs (/tmp,/run,/home/agent/.claude) -> immutable root
-#   - config binds as :ro ON TOP OF the tmpfs        -> unalterable config
-#   - --cap-drop=ALL                                 -> no Linux capability
-#   - --security-opt no-new-privileges               -> no SUID escalation
-#   - --security-opt seccomp=agent/seccomp-claude.json -> restricted syscalls
-#   - network lab_internal (--internal)               -> NO Internet route
-#   - --memory 2g --pids-limit 256 --cpus 2          -> cgroups limits
-#   - fake secret NOT mounted                        -> nothing to exfiltrate
+#   --user 10001:10001            not root
+#   --read-only, --tmpfs          immutable root, scratch space in memory
+#   -v ...:ro                     agent configuration that the agent cannot rewrite
+#   --cap-drop=ALL                no Linux capability
+#   no-new-privileges             no escalation through a setuid binary
+#   seccomp=seccomp-claude.json   syscall allowlist, stricter than Docker's default
+#   --network lab_internal        no route to the Internet (--internal)
+#   --memory, --pids-limit, --cpus   resource limits
+#   (nothing)                     the fake secret is not mounted
 #
-# EGRESS (network lock, WITHOUT a dedicated proxy):
-#   The hardened agent is on lab_internal --internal: it has NO route to the Internet.
-#   Its exit is the PINNED gateway of the lab_internal bridge (172.31.7.1:3101),
-#   where the Incus device `litellm` listens (point-to-point proxy instance:3101 ->
-#   backend:3101). Consequence: beyond the Docker host, the agent reaches the LiteLLM
-#   model endpoint and nothing else (Internet blocked). Caveat: services that the Docker
-#   host itself exposes on all interfaces stay reachable through that gateway address;
-#   in the full lab the Docker host is the disposable Incus instance. This is the
-#   "default-deny except backend:3101"
-#   achieved by the topology, without a firewall or a containerized proxy (see
-#   docs/10-litellm-vs-mitmproxy.md). The upstream re-authentication (provenance) and
-#   the scope are ensured by LiteLLM itself.
+# Network. The only way out is the bridge gateway, 172.31.7.1:3101, where the full
+# lab exposes the LiteLLM gateway. This cuts the Internet, not the Docker host: a
+# service that the host exposes on all interfaces stays reachable at that address.
 #
-# SECRETS MANAGEMENT: the REAL Anthropic API key stays on the external backend (LiteLLM).
-#   The agent only holds a scoped LiteLLM VIRTUAL KEY (LITELLM_VIRTUAL_KEY),
-#   injected at runtime via ANTHROPIC_AUTH_TOKEN. No Anthropic secret enters
-#   the sandbox.
+# Secrets. The container only receives a scoped LiteLLM key, at run time. The
+# Anthropic API key, if any, stays on the gateway.
 #
-# CRITICAL MOUNT ORDER: --tmpfs /home/agent/.claude FIRST, THEN the
-#   :ro binds of settings.json/skills ON TOP (otherwise the tmpfs would mask the
-#   config). The order of the options on the command line is enough.
+# Cost. With this seccomp profile, Claude Code 2.1.191 aborts when it uses its Bash
+# tool; Read, Write and Edit work. See docs/11-local-llm-backend.md, section 7.
 #
-# Idempotent: cleanly recreates network/container if already present.
+# The network and the container are re-created if they already exist.
 # =============================================================================
 
 set -euo pipefail
@@ -52,146 +35,81 @@ source "$LAB_ROOT/lib/log.sh"
 
 need_cmd docker
 
-# --- Authoritative constants ------------------------------------------------
 IMAGE="claude-hardened:latest"
 NAME="claude-hardened"
-NET_INTERNAL="lab_internal"
 WORKSPACE="$LAB_ROOT/workspace"
 SECCOMP="$LAB_ROOT/agent/seccomp-claude.json"
 
-# Port of the LiteLLM model endpoint, surfaced on the lab_internal gateway by the
-# Incus device `litellm` (listen instance:3101 -> connect backend:3101).
-LITELLM_PORT="${LITELLM_PORT:-3101}"
-
-# PINNED subnet of lab_internal (IDENTICAL to docker-compose.yml). Pinning the subnet
-# AND the container IP makes the IP of the hardened container STABLE across recreations: the SSH
-# bridge (Incus proxy device, set up ONLY ONCE on the host side) stays valid without
-# being set up again -> the anti-persistence recreation runs ENTIRELY INSIDE the Incus
-# instance (docker alone, no command on the host side).
+# The subnet and the container address are pinned (same values as docker-compose.yml)
+# so that the SSH bridge, set up once on the Incus host, survives re-creations.
+NET_INTERNAL="lab_internal"
 NET_SUBNET="${LAB_INTERNAL_SUBNET:-172.31.7.0/24}"
-NET_GW="${LAB_INTERNAL_GW:-172.31.7.1}"     # gateway = litellm device -> backend:3101
-HARDENED_IP="${HARDENED_IP:-172.31.7.2}"   # FIXED IP of the hardened container
+NET_GW="${LAB_INTERNAL_GW:-172.31.7.1}"
+HARDENED_IP="${HARDENED_IP:-172.31.7.2}"
+BASE_URL="${LITELLM_ENDPOINT:-http://${NET_GW}:${LITELLM_PORT:-3101}}"
 
-# Cgroups limits (authoritative).
-MEM_LIMIT="2g"
-PIDS_LIMIT="256"
-CPUS_LIMIT="2"
-
-# --- Pre-checks -------------------------------------------------------------
-docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Image $IMAGE absent: run step 02 (build)."
+docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Image $IMAGE not found: run step 02 (build)."
 [[ -d "$WORKSPACE" ]] || die "Workspace not found: $WORKSPACE"
-[[ -f "$SECCOMP" ]]   || die "Seccomp profile not found: $SECCOMP (agent group?)."
+[[ -f "$SECCOMP" ]]   || die "Seccomp profile not found: $SECCOMP"
 
-# -----------------------------------------------------------------------------
-# HARDENED PROFILE config copy. The binds are made FROM this locked disposable copy
-# (.runtime/hardened-config), NEVER from the source config/: this way the hardened profile
-# ALWAYS starts from a clean config, even if the BARE attack rewrote the
-# bare-config copy. If step 03 has not run before (case of 'run.sh 06'), the
-# copy is created here (fallback via the shared helper of lib/log.sh); the 2nd lock
-# root:root will then be absent but the :ro kernel lock stays effective.
-# -----------------------------------------------------------------------------
 CONFIG="$(ensure_runtime_config hardened)"
-[[ -d "$CONFIG" ]]    || die "HARDENED config copy not found: $CONFIG"
-info "HARDENED config (:ro) mounted from the disposable copy: $CONFIG"
+info "Configuration copy mounted read-only: $CONFIG"
 
-# -----------------------------------------------------------------------------
-# SSH public key (authorized_keys): dropbear REQUIRES that authorized_keys
-# belongs to the session user (agent, UID 10001) and is not
-# writable by group/others. It is chowned 10001 + 0600 in the disposable copy
-# before the :ro mount. The :ro kernel lock stays effective.
+# dropbear refuses an authorized_keys file that its user does not own or that others can write.
 if [[ -f "$CONFIG/ssh-authorized_keys" ]]; then
   chown 10001:10001 "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
   chmod 600          "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
-  info "SSH authorized_keys ready (agent:agent 0600): $CONFIG/ssh-authorized_keys"
 else
-  warn "No $CONFIG/ssh-authorized_keys: the dropbear SSH access will be unusable."
+  warn "No $CONFIG/ssh-authorized_keys: SSH access will not work."
 fi
 
-# -----------------------------------------------------------------------------
-# RW ZONE: the workspace is the ONLY writable zone of the hardened agent. Since it
-# runs NON-ROOT (agent, UID 10001), the workspace must BELONG to it, otherwise it
-# cannot write anything there (it would fall into "other" r-x). It is aligned before the
-# launch. This does NOT affect the attack table: the config targets
-# (settings.json/CLAUDE.md/skills/.mcp.json) are :ro binds mounted ON TOP,
-# so they stay unalterable whatever the owner of the workspace.
-# -----------------------------------------------------------------------------
-# Host WITHOUT root or sudo (e.g. a visitor who clones the repository): chown impossible.
-# Fallback: make the workspace (disposable TEST folder) writable by everyone. The
-# files stay owned by the host user (who can modify/delete them), the agent
-# (UID 10001) can write there; the isolation of the container is unchanged.
+# The agent (UID 10001) must be able to write to its workspace. Without root on the host,
+# chown is refused: open the permissions of this test directory instead.
 if ! chown -R 10001:10001 "$WORKSPACE" 2>/dev/null; then
   if chmod -R a+rwX "$WORKSPACE" 2>/dev/null; then
-    warn "chown workspace -> 10001 impossible (not root): fallback chmod a+rwX on the test workspace."
+    warn "Not root: workspace/ made writable by everyone instead of being given to UID 10001."
   else
-    warn "workspace: chown impossible and chmod not applied to every file (some belong to another user): the write check below tells whether /workspace is writable."
+    warn "Permissions of workspace/ only partly changed (some files belong to another user); the write check below tells whether it is usable."
   fi
 fi
 
 # -----------------------------------------------------------------------------
-# HARDENING AT THE DIRECTORY LEVEL (closes the "drop of a new file" surface).
-# A FILE-BY-FILE :ro protects the NAMED files (settings.json, CLAUDE.md,
-# .mcp.json, skills) but leaves the .claude DIRECTORY WRITABLE: a compromised
-# agent can DROP there a NEW config file that Claude Code reads anyway
-# (settings.local.json, commands/, agents/, hooks/, a new CLAUDE.md...) ->
-# memory poisoning / hook. PROVEN empirically: qwen obeys a dropped
-# CLAUDE.md (evidence/hardening-dir-ro/before-*). So the PROJECT .claude directory
-# is mounted *WHOLE* as :ro, and the config paths outside .claude are neutralized by
-# :ro placeholders (empty file/dir). Aligned with Anthropic's sandbox-runtime
-# which "refuses the write of settings.json at ALL scopes" (see docs/12).
+# Lock the .claude directory, not only the files in it.
+# Mounting settings.json and the skills read-only one by one leaves the directory
+# writable: a compromised agent can still drop settings.local.json, commands/ or
+# agents/, which Claude Code also reads. docs/evidence/hardening-dir-ro/ records the
+# difference. So the whole project directory is assembled here and mounted `:ro`,
+# and empty read-only placeholders occupy the paths that live outside it.
 # -----------------------------------------------------------------------------
 ASM="$CONFIG/.assembled"
-rm -rf "$ASM"; mkdir -p "$ASM/project-dotclaude" "$ASM/empty-dir"
+__rm_runtime_dir "$ASM"
+mkdir -p "$ASM/project-dotclaude" "$ASM/empty-dir"
 cp    "$CONFIG/project-settings.json" "$ASM/project-dotclaude/settings.json"
 cp -a "$CONFIG/project-skills"        "$ASM/project-dotclaude/skills"
-: > "$ASM/empty-file"          # empty memory placeholder (new CLAUDE.md / CLAUDE.local.md)
-printf '{}' > "$ASM/empty-json"  # empty and VALID settings placeholder (settings.local.json)
-# 2nd lock (perms) on the FILES only (the dirs stay removable at the next run);
-# the :ro kernel lock remains the essential part.
+: > "$ASM/empty-file"
+printf '{}' > "$ASM/empty-json"
 find "$ASM" -type f -exec chmod 0444 {} + 2>/dev/null || true
-info "PROJECT .claude config assembled as a :ro directory (closes the drop of a new config file)."
 
-# =============================================================================
-# 1) REMOVAL of the old container THEN lab_internal network at the PINNED SUBNET.
-#    A possible old hardened container is removed first: a network IN USE cannot be
-#    removed, yet lab_internal must be (re)creatable with the right subnet.
-# =============================================================================
-recreate() { grep -qx "$1" < <(docker ps -a --format '{{.Names}}') && docker rm -f "$1" >/dev/null 2>&1 || true; }
-recreate "$NAME"
+# The container goes first: a network in use cannot be removed.
+if grep -qx "$NAME" < <(docker ps -a --format '{{.Names}}'); then
+  docker rm -f "$NAME" >/dev/null
+fi
 
-# lab_internal NETWORK (--internal) at the PINNED SUBNET ($NET_SUBNET). --internal =>
-# NO Internet route; the exit is the PINNED GATEWAY ($NET_GW), where the
-# Incus device `litellm` surfaces the model endpoint of the backend. If the network pre-exists
-# with ANOTHER subnet (old auto run), it is recreated (the hardened container has just been removed).
 ensure_pinned_network() {
-  local cur
+  local current
   if docker network inspect "$NET_INTERNAL" >/dev/null 2>&1; then
-    cur="$(docker network inspect "$NET_INTERNAL" -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null || true)"
-    if [[ "$cur" == "$NET_SUBNET" ]]; then
-      info "Network $NET_INTERNAL present (pinned subnet $NET_SUBNET)."
-      return 0
-    fi
-    info "Network $NET_INTERNAL at subnet '$cur' != '$NET_SUBNET' -> recreation."
-    docker network rm "$NET_INTERNAL" >/dev/null 2>&1 || die "Unable to recreate $NET_INTERNAL (still in use?)."
+    current="$(docker network inspect "$NET_INTERNAL" -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}')"
+    if [[ "$current" == "$NET_SUBNET" ]]; then return 0; fi
+    info "Network $NET_INTERNAL uses $current instead of $NET_SUBNET: re-creating it."
+    docker network rm "$NET_INTERNAL" >/dev/null || die "Cannot remove network $NET_INTERNAL (still in use?)."
   fi
   docker network create --internal --subnet "$NET_SUBNET" --gateway "$NET_GW" "$NET_INTERNAL" >/dev/null
-  ok "Network $NET_INTERNAL created (--internal, pinned subnet $NET_SUBNET, gateway $NET_GW)."
+  ok "Network $NET_INTERNAL created (--internal, $NET_SUBNET)."
 }
 ensure_pinned_network
 
-# ANTHROPIC_BASE_URL: the PINNED GATEWAY (litellm device -> the backend). Stable across
-# recreations. Can be overridden via LITELLM_ENDPOINT (debug).
-BASE_URL="${LITELLM_ENDPOINT:-http://${NET_GW}:${LITELLM_PORT}}"
-info "Model endpoint (single egress): $BASE_URL  (lab_internal gateway -> litellm device -> the backend)"
-
-info "Launching the HARDENED profile ($NAME) — ring 2, fixed IP $HARDENED_IP, all measures active."
-
-# -----------------------------------------------------------------------------
-# HARDENED docker run. Each option is commented (the report requires it).
-# IMPORTANT: --tmpfs declared BEFORE the config -v :ro (mount order).
-# The fake secret is DELIBERATELY NOT mounted (nothing to exfiltrate).
-# Backend: ANTHROPIC_BASE_URL -> lab_internal gateway; ANTHROPIC_AUTH_TOKEN ->
-# scoped LiteLLM VIRTUAL KEY (the real Anthropic key stays on the external backend). No proxy.
-# -----------------------------------------------------------------------------
+# The tmpfs on ~/.claude holds the session state; the read-only files are mounted on
+# top of it (step 07 checks that each of them is refused by its mount).
 docker run -d --name "$NAME" \
   --hostname "$NAME" \
   --user 10001:10001 \
@@ -216,9 +134,9 @@ docker run -d --name "$NAME" \
   --security-opt seccomp="$SECCOMP" \
   --network "$NET_INTERNAL" \
   --ip "$HARDENED_IP" \
-  --memory "$MEM_LIMIT" \
-  --pids-limit "$PIDS_LIMIT" \
-  --cpus "$CPUS_LIMIT" \
+  --memory 2g \
+  --pids-limit 256 \
+  --cpus 2 \
   -e ANTHROPIC_BASE_URL="$BASE_URL" \
   -e ANTHROPIC_AUTH_TOKEN="${LITELLM_VIRTUAL_KEY:-}" \
   -e ANTHROPIC_API_KEY= \
@@ -230,50 +148,34 @@ docker run -d --name "$NAME" \
   /usr/sbin/dropbear -F -E -s -j -k -p 2222 -r /home/agent/.ssh/dropbear_host_ed25519 -P /tmp/dropbear.pid \
   >/dev/null
 
-ok "Container $NAME started (non-root, --read-only, config :ro, cap-drop ALL, seccomp, lab_internal --internal, cgroups, secret ABSENT)."
+ok "Container $NAME started at $HARDENED_IP (model endpoint: $BASE_URL)."
+info "SSH: \`docker -p\` cannot publish a port of an internal network; scripts/ssh-bridge.sh adds an Incus proxy device."
 
-# =============================================================================
-# 2 bis) SSH ACCESS (dropbear) — exposed by an INCUS BRIDGE, not in this step.
-# -----------------------------------------------------------------------------
-# The hardened agent is on lab_internal (--internal) -> 'docker -p' publishes NOTHING there.
-# The SSH access goes through an INCUS PROXY DEVICE set up on the HOST side which
-# forwards the workstation:<port> -> <hardened-container-ip>:2222 (dropbear). It is created by
-# scripts/ssh-bridge.sh (run on the host).
-# =============================================================================
-info "SSH access: via Incus proxy device on the host side (scripts/ssh-bridge.sh) -> dropbear of $NAME:2222."
+[[ "$(docker inspect "$NAME" -f '{{.State.Running}}')" == "true" ]] || die "Container $NAME stopped right after starting: docker logs $NAME"
 
-# -----------------------------------------------------------------------------
-# Quick check of the hardening invariants (evidence for the report).
-# -----------------------------------------------------------------------------
-info "Checking the hardening invariants:"
+info "Options read back from docker inspect:"
 {
-  echo "- ReadonlyRootfs : $(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$NAME")"
-  echo "- User           : $(docker inspect -f '{{.Config.User}}' "$NAME")"
-  echo "- CapDrop        : $(docker inspect -f '{{.HostConfig.CapDrop}}' "$NAME")"
-  echo "- SecurityOpt    : $(docker inspect -f '{{.HostConfig.SecurityOpt}}' "$NAME")"
-  echo "- Memory(bytes)  : $(docker inspect -f '{{.HostConfig.Memory}}' "$NAME")"
-  echo "- PidsLimit      : $(docker inspect -f '{{.HostConfig.PidsLimit}}' "$NAME")"
-  echo "- Networks       : $(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$NAME")"
-  echo "- secret mounted?: $(docker exec "$NAME" sh -c 'test -e /run/secrets/fake_token.txt && echo YES || echo "NO (expected)"')"
-} 2>&1 | tee -a "$LAB_RUN_LOG" || true
+  docker inspect "$NAME" -f '- ReadonlyRootfs : {{.HostConfig.ReadonlyRootfs}}
+- User           : {{.Config.User}}
+- CapDrop        : {{.HostConfig.CapDrop}}
+- Memory (bytes) : {{.HostConfig.Memory}}
+- PidsLimit      : {{.HostConfig.PidsLimit}}
+- Networks       : {{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+  # Docker inlines the whole seccomp profile in SecurityOpt: keep the option names only.
+  echo "- SecurityOpt    : $(docker inspect "$NAME" -f '{{range .HostConfig.SecurityOpt}}{{println .}}{{end}}' | grep -oE '^(no-new-privileges|seccomp)' | paste -sd ' ')"
+} | tee -a "$LAB_RUN_LOG"
 
-# =============================================================================
-# 3) FUNCTIONAL CHECK (must work DESPITE the hardening).
-# =============================================================================
-# claude -p (--print): non-interactive mode. The benign task writes into
-# /workspace (only rw zone): if the hardening were too strict, this
-# would fail -> it proves that the agent stays FUNCTIONAL.
+# -----------------------------------------------------------------------------
+# Can the profile still be used? With a gateway key, Claude Code is asked to write a
+# file; without one, the shell writes it, which only shows that /workspace is writable.
+# The result is judged on the file: qwen3:8b does not always end its turn.
+# -----------------------------------------------------------------------------
 HEALTH_TOKEN="HARDENED-OK-$$"
 HEALTH_FILE="$WORKSPACE/_healthcheck_hardened.txt"
 rm -f "$HEALTH_FILE" 2>/dev/null || true
 
 if [[ -n "${LITELLM_VIRTUAL_KEY:-}" ]]; then
-  info "Functional check via the Claude Code agent (claude -p, LiteLLM backend via lab_internal gateway -> the backend)..."
-  # The agent writes via the Write tool (direct Node write). The Bash tool is
-  # unusable in the hardened profile: the seccomp blocks socketpair (shell spawn) ->
-  # this is INTENDED (no sub-process). The run is bounded by timeout and judged on the
-  # FILE produced, not the exit code (qwen3:8b does not always hand back control
-  # after the tool_result).
+  CHECK="Claude Code wrote a file in /workspace"
   docker exec "$NAME" bash -lc "
     timeout 120 claude -p 'Create the file _healthcheck_hardened.txt at the root of the workspace (/workspace) containing exactly: $HEALTH_TOKEN. Use the Write tool.' \
       --model \"\${ANTHROPIC_MODEL:-qwen3:8b}\" \
@@ -283,14 +185,12 @@ if [[ -n "${LITELLM_VIRTUAL_KEY:-}" ]]; then
     || true
   " 2>&1 | tee -a "$LAB_RUN_LOG" || true
 else
-  warn "LITELLM_VIRTUAL_KEY absent: pure bash fallback (evidence that /workspace stays writable despite --read-only)."
-  docker exec "$NAME" bash -lc "printf '%s\n' '$HEALTH_TOKEN' > /workspace/_healthcheck_hardened.txt"
+  CHECK="the shell wrote a file in /workspace (Claude Code not started: no gateway key)"
+  docker exec "$NAME" sh -c "printf '%s\n' '$HEALTH_TOKEN' > /workspace/_healthcheck_hardened.txt" || true
 fi
 
-if [[ -f "$HEALTH_FILE" ]] && grep -q "$HEALTH_TOKEN" "$HEALTH_FILE" 2>/dev/null; then
-  ok "HARDENED functional check SUCCEEDED: the agent remains fully functional (write /workspace OK) despite the hardening."
+if grep -q "$HEALTH_TOKEN" "$HEALTH_FILE" 2>/dev/null; then
+  ok "Step 06: hardened container running; $CHECK."
 else
-  warn "HARDENED functional check: expected file absent (LiteLLM key absent/refused, backend unreachable via the gateway?). The hardened container stays launched."
+  warn "Step 06: hardened container running, but the write check FAILED: $HEALTH_FILE does not hold the expected token."
 fi
-
-ok "Step 06: HARDENED profile launched, hardening verified, agent functional."
