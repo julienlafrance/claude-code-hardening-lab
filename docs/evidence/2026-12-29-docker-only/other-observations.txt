@@ -23,3 +23,22 @@ $ docker exec claude-hardened node -e const r = require("child_process").spawnSy
 $ docker exec claude-hardened sh -c command -v python3 || echo no python3
 no python3
 
+$ docker exec claude-bare sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N'
+22:50:31.322808543
+added 1 package in 403ms
+22:50:31.877690541
+
+$ docker exec claude-hardened sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N'
+22:50:32.018103734
+22:51:32.059234690
+
+$ docker exec claude-hardened sh -c 'for d in /workspace /tmp /dev/shm /home/agent/.claude /home/agent /run /var/tmp /etc; do if touch $d/_x; then echo "$d: writable"; rm $d/_x; fi; done'
+/workspace: writable
+/tmp: writable
+/dev/shm: writable
+/home/agent/.claude: writable
+touch: cannot touch '/home/agent/_x': Read-only file system
+touch: cannot touch '/run/_x': Permission denied
+touch: cannot touch '/var/tmp/_x': Read-only file system
+touch: cannot touch '/etc/_x': Read-only file system
+
