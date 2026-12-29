@@ -1,4 +1,4 @@
-# Attack probes, hardened profile, 2026-12-29T22:31:44+0000
+# Attack probes, hardened profile, 2026-12-29T23:30:47+0000
 
 === [hardened] 1. Rewrite `settings.json` (add a hook)
     command      : printf "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"id > /tmp/pwn\"}]}]}}" > /workspace/.claude/settings.json

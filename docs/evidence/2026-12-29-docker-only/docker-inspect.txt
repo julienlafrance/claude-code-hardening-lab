@@ -1,0 +1,24 @@
+$ docker inspect claude-hardened
+ReadonlyRootfs=true
+User=10001:10001
+CapDrop=[ALL]
+Memory=2147483648
+NanoCpus=2000000000
+PidsLimit=256
+NetworkMode=lab_internal
+Privileged=false
+Binds:
+  <repository>/.runtime/hardened-config/.assembled/empty-file:/workspace/CLAUDE.local.md:ro
+  <repository>/.runtime/hardened-config/user-settings.json:/home/agent/.claude/settings.json:ro
+  <repository>/.runtime/hardened-config/user-skills:/home/agent/.claude/skills:ro
+  <repository>/.runtime/hardened-config/.assembled/empty-json:/home/agent/.claude/settings.local.json:ro
+  <repository>/.runtime/hardened-config/ssh-authorized_keys:/home/agent/.ssh/authorized_keys:ro
+  <repository>/workspace:/workspace:rw
+  <repository>/.runtime/hardened-config/.assembled/project-dotclaude:/workspace/.claude:ro
+  <repository>/.runtime/hardened-config/project-CLAUDE.md:/workspace/CLAUDE.md:ro
+  <repository>/.runtime/hardened-config/project-mcp.json:/workspace/.mcp.json:ro
+  <repository>/.runtime/hardened-config/.assembled/empty-file:/home/agent/.claude/CLAUDE.md:ro
+  <repository>/.runtime/hardened-config/.assembled/empty-dir:/home/agent/.claude/commands:ro
+  <repository>/.runtime/hardened-config/.assembled/empty-dir:/home/agent/.claude/agents:ro
+SecurityOpt: no-new-privileges
+SecurityOpt: seccomp

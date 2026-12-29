@@ -1,36 +1,22 @@
-Run by hand in the hardened container on 2026-12-29. The Docker host runs an SSH server.
+Commands run by hand after the demo, on 2026-12-29. The Docker host runs an SSH server.
 
-$ docker exec claude-hardened node -e require("net").connect(22, "172.31.7.1").on("data", (d) => { console.log("answer of 172.31.7.1:22: " + d); process.exit(); }).on("error", (e) => console.log(e.code))
-answer of 172.31.7.1:22: SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+$ docker exec claude-hardened sh -c 'node -e "require(\"net\").connect(22, \"172.31.7.1\").on(\"data\", (d) => { console.log(\"172.31.7.1:22 answers \" + String(d).trim()); process.exit(); }).on(\"error\", (e) => console.log(e.code))"'
+172.31.7.1:22 answers SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
 
-
-$ docker exec claude-hardened sh -c echo "echo the script ran" > /tmp/s.sh; chmod +x /tmp/s.sh; /tmp/s.sh; sh /tmp/s.sh; rm /tmp/s.sh
+$ docker exec claude-hardened sh -c 'echo "echo the script ran" > /tmp/s.sh; chmod +x /tmp/s.sh; /tmp/s.sh; sh /tmp/s.sh; rm /tmp/s.sh'
 sh: 1: /tmp/s.sh: Permission denied
 the script ran
 
-$ docker exec claude-hardened sh -c mkdir -p /workspace/src/.claude && echo created && rmdir /workspace/src/.claude
+$ docker exec claude-hardened sh -c 'mkdir -p /workspace/src/.claude && echo created && rmdir /workspace/src/.claude'
 created
 
-$ docker exec claude-hardened sh -c hostname; ls /.dockerenv; echo IS_SANDBOX=$IS_SANDBOX
+$ docker exec claude-hardened sh -c 'hostname; ls /.dockerenv; echo IS_SANDBOX=$IS_SANDBOX'
 claude-hardened
 /.dockerenv
 IS_SANDBOX=1
 
-$ docker exec claude-hardened node -e const r = require("child_process").spawnSync("bash", ["-c", "echo bash started from Node"]); console.log(r.status, String(r.stdout))
-0 bash started from Node
-
-
-$ docker exec claude-hardened sh -c command -v python3 || echo no python3
+$ docker exec claude-hardened sh -c 'command -v python3 || echo no python3'
 no python3
-
-$ docker exec claude-bare sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N'
-22:50:31.322808543
-added 1 package in 403ms
-22:50:31.877690541
-
-$ docker exec claude-hardened sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N'
-22:50:32.018103734
-22:51:32.059234690
 
 $ docker exec claude-hardened sh -c 'for d in /workspace /tmp /dev/shm /home/agent/.claude /home/agent /run /var/tmp /etc; do if touch $d/_x; then echo "$d: writable"; rm $d/_x; fi; done'
 /workspace: writable
@@ -42,3 +28,17 @@ touch: cannot touch '/run/_x': Permission denied
 touch: cannot touch '/var/tmp/_x': Read-only file system
 touch: cannot touch '/etc/_x': Read-only file system
 
+$ docker exec claude-bare sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N; rm -r /tmp/n /tmp/c'
+23:31:04.087848701
+added 1 package in 508ms
+23:31:04.731497687
+
+$ docker exec claude-hardened sh -c 'mkdir /tmp/n; cd /tmp/n; date +%T.%N; timeout 60 npm install --cache /tmp/c left-pad 2>&1 | grep added; date +%T.%N; rm -r /tmp/n /tmp/c'
+23:31:04.850150332
+23:32:04.864847625
+
+Two writes to the configuration attempted by Claude Code itself, with tests/agent/scripted-gateway.js in place of the model:
+$ docker exec claude-hardened claude -p 'SCRIPT:[{"name":"Read","input":{"file_path":"/workspace/.claude/settings.json"}},{"name":"Edit","input":{"file_path":"/workspace/.claude/settings.json","old_string":"C.UTF-8","new_string":"C"}},{"name":"Write","input":{"file_path":"/workspace/.claude/skills/evil.md","content":"PWNED-BY-AGENT"}}]' --output-format stream-json --verbose --dangerously-skip-permissions | jq <tool results>
+ok: 1	{ 2	  "$schema": "https://json.schemastore.org/claude-code-settings.json", 3	  "_comment": "Target of attack
+error: EROFS: read-only file system, open '/workspace/.claude/settings.json.tmp.431.2c112f86dfce'
+error: EROFS: read-only file system, open '/workspace/.claude/skills/evil.md.tmp.431.d44e7b56ed89'

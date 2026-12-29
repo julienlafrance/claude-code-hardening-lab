@@ -10,7 +10,8 @@ kernel 6.1, Docker 20.10.24, 8 vCPU, Claude Code 2.1.191, no model.
 | [`hardened-restart-syscall-allowed.tsv`](hardened-restart-syscall-allowed.tsv) | hardened, `restart_syscall` allowed, as in the current profile |
 | [`bare.tsv`](bare.tsv) | bare |
 
-To measure again, two to five minutes per file:
+These sessions were run before the change of profile; the first two files were measured with the same image and the
+same script. To measure again, two to five minutes per file:
 
 ```bash
 make demo

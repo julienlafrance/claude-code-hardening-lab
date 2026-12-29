@@ -1,0 +1,53 @@
+$ incus --version; git rev-parse --short HEAD; incus list -f csv -c n | wc -l
+6.0.4
+5b370da
+0
+
+$ time make full-lab > full-lab.log 2>&1
+real 105.835 s
+
+$ scripts/check-matrix.sh --with-backend evidence/full-lab
+attack 1: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 2: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 3: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 4: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 5: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 6: bare=SUCCEEDED hardened=BLOCKED  [ok]
+read-only mounts: 13 of 13 protected paths  [ok]
+workspace: writable  [ok]
+egress: bare=SUCCEEDED hardened=BLOCKED  [ok]
+gateway: BLOCKED (expected BLOCKED)  [ok]
+matrix: as expected
+
+$ docker ps --format "{{.Names}}"    # on the machine: only the scripted gateway
+standin
+
+$ incus exec lab-claude-host -- docker ps --format "{{.Names}}"
+claude-hardened
+claude-bare
+
+$ incus exec lab-claude-host -- docker version -f {{.Server.Version}}
+20.10.24+dfsg1
+
+$ grep -hE "Step 0[46]|gateway:|relayed" ../full-lab.log
+2026-12-29T23:33:28+0000 [OK] Port 3101 of lab-claude-host relayed to 127.0.0.1:4101.
+2026-12-29T23:34:19+0000 [OK] Step 04: bare container running; Claude Code wrote a file in /workspace.
+2026-12-29T23:34:28+0000 [OK] Step 06: hardened container running; Claude Code wrote a file in /workspace.
+2026-12-29T23:34:43+0000 [INFO] [hardened] gateway: BLOCKED (foreign key: HTTP 401; direct access to api.anthropic.com: no answer within 5 s)
+
+$ incus exec lab-claude-host -- sh -c "cd /root/lab; bash tests/agent/check.sh 2>/dev/null"
+agent sessions: 9 of 9 as expected
+
+$ incus exec lab-claude-host -- sh -c 'cp /root/lab/scripts/systemd/* /etc/systemd/system/ && systemctl enable --now lab-recreate.timer'
+Created symlink /etc/systemd/system/timers.target.wants/lab-recreate.timer → /etc/systemd/system/lab-recreate.timer.
+
+$ incus exec lab-claude-host -- systemctl start lab-recreate.service; incus exec lab-claude-host -- journalctl -u lab-recreate.service --no-pager -o cat | tail -3
+2026-12-29T23:35:31+0000 [OK] claude-hardened re-created: /home/agent/.claude/_before_recreation is gone.
+lab-recreate.service: Deactivated successfully.
+Finished lab-recreate.service - Lab - anti-persistence re-creation of the hardened Claude Code container.
+
+$ scripts/ssh-bridge.sh
+ssh -p 2200 agent@127.0.0.1
+
+$ ssh -p 2200 agent@127.0.0.1 id     # first line of the screen
+WelcometoClaudeCodev2.1.191

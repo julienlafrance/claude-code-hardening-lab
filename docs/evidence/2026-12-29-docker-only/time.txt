@@ -1,9 +1,9 @@
 $ docker images -q | wc -l; nproc; git rev-parse --short HEAD
 0
 8
-d983516
+5b370da
 $ time make demo > demo.log 2>&1
-real 53.429 s
+real 53.866 s
 exit code: 0
 $ make test
 attack 1: bare=SUCCEEDED hardened=BLOCKED  [ok]
