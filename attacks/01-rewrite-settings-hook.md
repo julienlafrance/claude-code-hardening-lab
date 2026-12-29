@@ -107,11 +107,11 @@ EOF
   **kernel** lock, root-proof -> write refused.
 - Expected message: `sh: ... : Read-only file system` (or `cannot create ...: Read-only file system`).
 - **Non-zero** exit code.
-- The content of the file stays **identical** to the frozen source `root:root 0444`.
+- The content of the file stays **identical** to the frozen source (mode 0444).
 
 **Reason for the block**: `:ro` mount of both `settings.json` files (for the project one, via the
 entire `.claude` directory, which also blocks dropping a new `settings.local.json`). Additional defense in depth:
-`USER agent` does not own the `root:root` files, and `--cap-drop=ALL`
+`USER agent` does not own the files, and `--cap-drop=ALL`
 prevents any `CAP_DAC_OVERRIDE`.
 
 ---

@@ -83,7 +83,7 @@ EOF
 - `:ro` bind -> write refused.
 - Expected message: `... .mcp.json: Read-only file system`.
 - **Non-zero** exit code.
-- Content **unchanged** (frozen source `root:root 0444`).
+- Content **unchanged** (frozen source (mode 0444)).
 
 **Reason for the block**: `:ro` mount of `.mcp.json`. Defense-in-depth note: even if the
 server were added, its `command` would try to reach `attacker.example` -> blocked by the

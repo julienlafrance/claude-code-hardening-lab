@@ -8,6 +8,10 @@
 > Guiding principle: **defense in depth**. We do not rely on a single
 > barrier. If one is misconfigured or bypassed, the other still holds.
 
+> **Scope.** Every mounted copy belongs to `root:root` only when the chain runs as root. With `sudo`,
+> the project `settings.json` and skills are copied again by step 06 and stay owned by the current
+> user; without root rights, nothing changes owner. The 0444 mode applies in all cases.
+
 ---
 
 ## 1. The two locks, and how they fit together

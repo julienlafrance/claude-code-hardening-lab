@@ -23,13 +23,14 @@ the same six attack commands inside both, and records what each of them achieved
 The answers are measured (raw output of 2026-12-29 in
 [`docs/evidence/2026-12-29-docker-only/`](docs/evidence/2026-12-29-docker-only/)); the last column is
 the design. An attack counts as blocked only if its target was there, the command failed with an
-expected error and the effect is absent.
+expected error and the effect is absent. Attack 5 is the exception: the missing file is the control.
 
 **What the hardening costs: the agent loses its shell.** It can still read, write and edit files in
 its workspace, but Claude Code aborts as soon as it runs a command (20 sessions out of 20), and
 aborted in 2 sessions out of 20 that only edited files. The restricted seccomp profile refuses one
 system call that Claude Code needs, `restart_syscall`; with it allowed, 60 sessions out of 60
-completed. The profile is published as it is; the measurements are in
+completed. The profile is published as it is. This was measured on one machine only (Debian 12,
+kernel 6.1, Docker 20.10.24), with a scripted server in place of the model; details in
 [`docs/11`](docs/11-local-llm-backend.md#7-the-bash-tool-does-not-work-in-the-hardened-container).
 
 ## Try it
@@ -74,8 +75,8 @@ without a route to the Internet. Three choices matter more than the list of flag
   ([`hardening-dir-ro/`](docs/evidence/hardening-dir-ro/)). Here the whole directory is mounted
   read-only, and empty read-only placeholders occupy the paths outside it.
 - **Test the lock itself.** File permissions also stop attacks 2 and 3, and would hide a missing
-  read-only flag. `make test` therefore opens 13 protected paths in a way that the mount refuses
-  first; it fails if one of these mounts becomes writable.
+  read-only flag. The demo therefore opens 13 protected paths in a way that the mount refuses
+  first, and `make test` fails if one of these mounts has become writable.
 - **Check who is calling, not only where.** The model endpoint has to be reachable, so an attacker
   could use it with their own API key. A LiteLLM gateway, outside the container, rejects a key that
   it did not issue.
@@ -114,8 +115,9 @@ profile; `config/` the configuration under attack. Everything else is indexed in
   state, and nested ones such as `src/.claude/` in the workspace. Whether Claude Code would load the
   latter was not tested.
 - **`make test` reads the files written by the last run**; it does not probe the containers again.
-- **Without root**, the protected copies are not given to `root:root`; the 0444 modes and the
-  read-only mounts still apply.
+- **Only a run as root gives every protected copy to `root:root`.** With `sudo`, the project
+  `settings.json` and skills stay owned by the current user; without either, all of them do. The 0444
+  modes and the read-only mounts always apply.
 
 ## Credits and licence
 

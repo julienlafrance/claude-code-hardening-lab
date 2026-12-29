@@ -1,44 +1,17 @@
 #!/usr/bin/env bash
 # =============================================================================
-# steps/03-config-perms.sh — Prepares the PER-PROFILE config COPIES under
-#                            .runtime/ and applies the 2nd LOCK (root:root
-#                            0444 files / 0555 directories) on the HARDENED
-#                            copy, BEFORE any :ro mount.
+# steps/03-config-perms.sh [both|hardened] — prepares the disposable configuration
+# copies under .runtime/ (see lib/log.sh for why copies are needed).
 # -----------------------------------------------------------------------------
-# WHY COPIES? (idempotence bug fix)
-#   The SOURCE config/ is the shared TEMPLATE. If it were mounted as :rw on the BARE side,
-#   the BARE attack (step 05) would rewrite these files and CORRUPT the source, which
-#   the hardened profile (step 06) then mounts as :ro -> 'run.sh all' was NOT
-#   idempotent. So the work is done on disposable copies (see lib/log.sh):
-#     - .runtime/bare-config/     : NORMAL permissions (the BARE agent can WRITE ->
-#                                      attacks 1-4 succeed, on the COPY).
-#     - .runtime/hardened-config/ : LOCKED permissions (below) then :ro.
-#   The source config/ stays INTACT.
+#   bare-config/      normal permissions: the attacks rewrite this copy;
+#   hardened-config/  files 0444, directories 0555, owner root:root if possible.
 #
-# Defense in depth at the FILE level, HARDENED profile:
-#   - Lock 1 (kernel)  : Docker :ro mount (applied at step 06/07).
-#   - Lock 2 (host FS) : HERE -> owner root:root + permissions 0444/0555 on
-#     the hardened-config COPY. Even before any mount, and even if a :ro were
-#     forgotten, the NON-root user 'agent' (UID 10001) of the container does not OWN
-#     these files and therefore cannot rewrite them.
-#   WHY :ro IS STRICTLY STRONGER: the :ro kernel lock is applied
-#     by the kernel at mount time; it blocks ANY write (even by root in the
-#     container), regardless of the owner/permissions of the host file. The 2nd
-#     lock (root owner) is only a "belt and braces" defense in depth
-#     for the case where the :ro would be forgotten.
+# On the hardened profile this is a second lock, in case a `:ro` flag is forgotten.
+# The read-only mount (step 06) is the first one, and holds even against root.
 #
-# Targets (CONV.ro_targets, on the hardened-config COPY side):
-#   - project-settings.json, project-CLAUDE.md, project-mcp.json
-#   - project-skills/ (recursive), user-settings.json, user-skills/ (recursive)
-#
-# NB on the permissions: 0444 = read-only for everyone; 0555 for the
-#   directories (read + traversal). That is enough: the container mounts them
-#   as :ro and only needs to READ.
-#
-# Privileges: chown root requires root. sudo is used when not root.
-#   If NEITHER root NOR sudo: a clear WARN is LOGGED (only the :ro kernel lock will be
-#   effective, which is EXPECTED and SUFFICIENT) and the step is NOT made to fail.
-# Idempotent: (re)creates fresh copies and reapplies the same permissions.
+# Changing the owner needs root or non-interactive sudo; without them the step warns
+# and goes on. Step 06 copies the project settings and skills once more, as the
+# current user: with sudo, those two are therefore mode 0444 but not root:root.
 # =============================================================================
 
 set -euo pipefail

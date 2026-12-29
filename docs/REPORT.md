@@ -288,7 +288,9 @@ flowchart LR
 
 The `:ro` on the configuration relies on two locks. The `:ro` bind is a kernel lock, *root-proof*:
 even a root process in the container cannot write to the mount. A permissions lock is added on top:
-the source files are `root:root 0444`, and the agent (UID 10001) does not own them.
+the mounted copies have mode 0444, and the agent (UID 10001) does not own them. They belong to
+`root:root` when the chain runs as root, as in the full lab; with `sudo`, the project `settings.json`
+and skills stay owned by the user who runs it, and without root rights all of them do.
 
 The mount covers the `.claude` directory, not just the named files: this is what closes the drop of
 a new configuration file identified in §3.2 (creation fails with `EROFS`). `:ro` placeholders
@@ -367,7 +369,7 @@ in appendix A.1, the seccomp profile in appendix A.2 and the Dockerfile in appen
 Each attack is one shell command, defined once in `attacks/probes.sh` and played unchanged in both
 containers. The verdict is *Succeeded* if the command returns 0 and its effect is visible,
 *Blocked* if the target was present, the command failed with an expected error and the effect is
-absent, and *Not tested* otherwise. The error message, the exit code and the SHA-256 of the target
+absent, and *Not tested* otherwise. For attack 5 the missing target is itself the control. The error message, the exit code and the SHA-256 of the target
 before and after are recorded.
 
 A second check, on the hardened container only, opens each protected path with truncation: the
@@ -411,7 +413,8 @@ file is involved here; §6.4 covers the poisoned file):
 - on a small task (writing `primes.py`), the hardened agent wrote the file with the Write tool. It did
   not run it.
 
-In these July sessions every command failed to start, on both profiles: see §8.
+In these July sessions the `SessionStart` hook could not start its command, on either profile, and the
+three Bash calls recorded on the hardened one failed: see §8.
 
 ## 6.4 Locking the directory rather than the files
 
@@ -490,8 +493,8 @@ An honest threat model names what it does not cover:
 - **The hardened agent cannot run commands.** The seccomp profile refuses `restart_syscall`; Claude Code
   2.1.191 aborted in 20 sessions out of 20 as soon as it used its Bash tool, and in 2 out of 20 when it
   only used Read, Write and Edit. With that call allowed, 60 sessions out of 60 completed. The profile
-  was left as it is. The July 2026 sessions show a different failure, on both profiles, whose cause was
-  not identified. Measurements: [`docs/11`](11-local-llm-backend.md), section 7.
+  was left as it is. In the July 2026 sessions, the start-up hook already failed to launch a
+  command, on both profiles and with another error; its cause was not identified. Measurements: [`docs/11`](11-local-llm-backend.md), section 7.
 - The Incus instance's egress (ring 1) is not restricted; the hardened container is nevertheless
   contained by `--internal`, independently of the instance's Internet access.
 
@@ -544,6 +547,7 @@ points were corrected on 2026-12-29, after re-running the lab:
 - **§2.4** no longer claims that the user or an attacker cannot tell that they are in a container.
 - **§4.4, §8**: the seccomp profile makes Claude Code abort when it runs a command. The previous text
   said that the hardening does not hinder legitimate work.
+- **§4.3**: the copies belong to `root:root` only when the chain runs as root.
 - **§6.1, §6.2**: the results come from the current code, which plays the same commands on both
   profiles and records the error message. The column "Responsible mechanism" was an assumption written
   in the script; it is now "Intended control". The bonus is no longer counted as a seventh pair.

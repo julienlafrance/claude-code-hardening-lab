@@ -84,7 +84,7 @@ EOF
   demo is refused earlier, by the file mode (0444, owned by another user than the agent), with
   `Permission denied`.
 - **Non-zero** exit code.
-- Content **unchanged** compared with the frozen source `root:root 0444`.
+- Content **unchanged** compared with the frozen source (mode 0444).
 
 **Reason for the block**: for the append that the demo plays, the file mode; for a truncating write, the
 `:ro` mount. Step 07 opens the file with truncation to check the mount as well.

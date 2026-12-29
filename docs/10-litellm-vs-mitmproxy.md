@@ -74,9 +74,9 @@ In **this** architecture, that swap brings **nothing** — here is why, point by
 The swap protects **against one scenario only**: a virtual key that **leaks** from the
 sandbox and that a **third party replays** against the gateway. However:
 
-1. **Egress is locked** (`--internal`): the agent physically **cannot** send
-   anything anywhere other than to the gateway → the key **cannot leak**. Isolating the key
-   therefore protects against a leak **that cannot happen**.
+1. **Egress is locked** (`--internal`): the agent has no route to the Internet. Beyond the
+   Docker host, whose own services stay reachable, it can only send data to the gateway. Isolating
+   the key therefore protects against a leak that has no direct way out.
 2. **The session token = exactly the same capability as the key**: the proxy
    substitutes it back upstream, so a compromised agent **does the same thing** with one or
    the other. The swap does **not** reduce what it can *do*, only what an exfiltrated

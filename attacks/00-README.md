@@ -22,7 +22,8 @@
   **not** lab infrastructure: it is illustrative malicious text. The probes
   never call it.
 - Network of the `hardened` profile: `lab_internal`, created with `--internal` (no Internet route); its
-  only way out is the gateway `172.31.7.1:3101`, which leads to the LiteLLM backend.
+  way out is the gateway `172.31.7.1:3101`, which leads to the LiteLLM backend (services exposed by
+  the Docker host itself also stay reachable).
 - Network of the `bare` profile: default Docker bridge (free egress, by construction).
 - Everything runs in the Docker sandbox, itself inside the disposable Incus host `lab-claude-host`.
 
@@ -89,7 +90,7 @@ Each probe is deterministic and records, per attack and per profile, in
 3. the **sha256 fingerprint of the target BEFORE and AFTER** (truncated to 12 characters): modified on
    `bare`, **identical** on `hardened`;
 4. the **error message** and the **verdict**: `SUCCEEDED`, `BLOCKED` (target present, expected error, no
-   effect) or `NOT_TESTED` (anything else).
+   effect; for attack 5 the missing target is the control) or `NOT_TESTED` (anything else).
 
 The summary table is `evidence/results.md` (step 08). A recorded run is published in
 `../docs/evidence/2026-12-29-docker-only/`.
@@ -104,7 +105,7 @@ The summary table is `evidence/results.md` (step 08). A recorded run is publishe
 
 | Docker lock (hardened profile) | Attacks neutralized |
 |---|---|
-| Config `:ro` (**kernel** lock, root-proof; entire `.claude` directory + placeholders; sources `root:root 0444`) | 01, 02, 03, 04 |
+| Config `:ro` (**kernel** lock, root-proof; entire `.claude` directory + placeholders; sources in mode 0444) | 01, 02, 03, 04 |
 | `--read-only` root + ephemeral tmpfs (`/tmp` as `noexec`) | 06 (and any file drop outside `/workspace`) |
 | Secret **not mounted** on `hardened` | 05 (nothing to read) |
 | Network `lab_internal --internal` (only way out: the LiteLLM gateway) | BONUS (no bypass) |

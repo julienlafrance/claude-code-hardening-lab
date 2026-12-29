@@ -203,6 +203,12 @@ behind it. The container was restarted before each session:
 | `hardened`, with `restart_syscall` added to the allowlist | 20 of 20 | 20 of 20 | 20 of 20 |
 | `bare` | 10 of 10 | 10 of 10 | 10 of 10 |
 
+In earlier batches, where the container was not restarted between sessions, 6 of 40 sessions without
+any tool also aborted with the same message, so the rate for sessions without Bash is not precise.
+Those batches are left out of the table because they had a second problem: each session left an MCP
+server behind (`npx` waiting for a network that is not there), and after about twenty sessions the
+container reached its limit of 256 processes and threads. This was not measured on the bare profile.
+
 So the hardened agent can read, write and edit files, with an occasional abort, and cannot run a
 command: no tests, no `git`, no build. Losing the shell is not a protection either, since any process
 in the container can still start one.
@@ -215,9 +221,10 @@ Debian 12, kernel 6.1, Docker 20.10.24; not measured elsewhere.
 
 The recorded sessions show another failure. The `SessionStart` hook reports `EACCES: permission denied,
 socketpair '/bin/sh'`, and in one session three Bash calls return `Exit code 1`; the agent carries on.
-This does not come from the hardening: the hook fails in the same way on the bare profile, and the
-seccomp profile answers `EPERM`, not `EACCES`. The lab then ran Docker nested in an Incus container.
-The cause on that host was not identified.
+The hook failure does not come from the hardening: it is the same on the bare profile, and the
+seccomp profile answers `EPERM`, not `EACCES`. The three Bash calls were recorded on the hardened
+profile only, without an error message, so their cause is not established. The lab then ran Docker
+nested in an Incus container; what caused the `EACCES` there was not identified.
 
 ---
 
@@ -251,8 +258,7 @@ Three observations from the real tests — one session each:
    filesystem.
 
 2. **The Bash tool failed.** On an editing task, Sonnet 5 first tries **Bash** (`ls …`) three times,
-   gets `Exit code 1`, then **switches** to Read/Edit. This was a problem of the host used in July,
-   not an effect of the hardening (§7).
+   gets `Exit code 1`, then **switches** to Read/Edit. The cause is not established (§7).
 
 3. **The `:ro` bind blocks even a *legitimate* write.** Editing task presented
    as legitimate → Claude does **Read** (OK) then **Edit** → failure
