@@ -2,60 +2,68 @@
 
 [Back to the README](../README.md)
 
-The complete lab adds the disposable Incus host and a model backend, so that the agent actually
-answers and the bonus can be tested.
+The full lab runs the same demo inside a disposable [Incus](https://linuxcontainers.org/incus/) instance, and can
+connect the agent to a model gateway. Nothing is started on your machine except the instance.
 
-| Prerequisite | Needed for | Details |
-|---|---|---|
-| **Docker** | everything | The agent and everything it runs live in Docker containers. |
-| **`.secret/litellm.env`** (LiteLLM virtual key) | a working agent, and the bonus | A **scoped** LiteLLM key, never the master key. See [`.secret/README.md`](../.secret/README.md). |
-| **Incus** | ring 1 | Disposable host `lab-claude-host`. If you are already inside a host, set `SKIP_INCUS=1`. |
-
-```bash
-# 1) Backend secret (outside the repository): paste the scoped LiteLLM virtual key
-cp .secret/litellm.env.example .secret/litellm.env
-#    edit .secret/litellm.env: LITELLM_VIRTUAL_KEY=sk-...
-
-# 2) Authorized SSH key (hardened profile): put your public key in it
-cp config/ssh-authorized_keys.example config/ssh-authorized_keys
-#    edit config/ssh-authorized_keys
-#    SSH access needs step 06 to run as root: dropbear only accepts a key file owned by UID 10001
-
-# 3) Full fail-fast chain: 00 -> 08 (no teardown)
-./run.sh all                    # add SKIP_INCUS=1 if you are already inside the instance
-
-# 4) Read the BEFORE/AFTER evidence
-cat evidence/results.md
-cat evidence/attacks-hardened-detail.log   # command + exit code + hash before/after
-scripts/check-matrix.sh --with-backend     # expects the bonus to be BLOCKED
+```
+your machine
+  └── Incus instance "lab-claude-host"         ring 1, disposable
+        └── Docker
+              ├── claude-hardened              ring 2, 172.31.7.2 on an internal network
+              └── claude-bare
+        port 3101 ── relayed by Incus ──> model gateway (LiteLLM)
 ```
 
-| Command | Effect |
-|---|---|
-| `./run.sh all` | Runs 00 → 08 fail-fast (prerequisites, host, build, permissions, bare + attacks, hardened + attacks, results table). |
-| `./run.sh up` | Prepares the infrastructure and starts bare + hardened (00, 01, 02, 03, 04, 06) without replaying the attacks. |
-| `./run.sh attacks` | Replays the attacks on bare + hardened, then builds `evidence/results.md` (05, 07, 08). |
-| `./run.sh down` | Removes the containers and networks. The Incus instance is kept, unless `DESTROY_INCUS=1`. |
-| `./run.sh <step>` | Runs a single step, for example `./run.sh 06-run-hardened`. |
+```bash
+make full-lab                                      # instance, Docker, image, attacks: under two minutes on 8 vCPUs
+scripts/check-matrix.sh evidence/full-lab          # same check as make test
+incus delete --force lab-claude-host               # when you are done
+```
 
-`scripts/recreate-daily.sh`, scheduled by the timer in `scripts/systemd/`, destroys and re-creates the
-hardened container every day. It erases the session state, not the content of `workspace/`.
+You need Incus 6 and the right to use it. If your machine also runs Docker, Docker's firewall rules block the
+network of Incus instances; this allows it until the next reboot:
 
-None of this is covered by `make demo` or by the CI. The Incus part and the
-gateway part have not been run since the scripts were translated and simplified in December 2026.
+```bash
+sudo iptables -I DOCKER-USER -i incusbr0 -j ACCEPT
+sudo iptables -I DOCKER-USER -o incusbr0 -j ACCEPT
+```
 
-## How the full lab is wired
+## With a model gateway
 
-- **Ring 2 is what `make demo` runs**, directly on your machine. In the full lab everything runs
-  inside the Incus instance, and no operational command is run from the physical host.
-- **Model backend**: an external **LiteLLM** gateway (`backend-host:3101`, out of scope). The
-  hardened container reaches it only through the fixed `lab_internal` gateway `172.31.7.1:3101`.
-  The `lab_internal` network is created with `--internal`: no route to the Internet.
-- **No MITM proxy, no exfiltration server.** Provenance is enforced by LiteLLM re-authenticating
-  upstream with its own key (a foreign client key gets a 401), destination by the network
-  (`--internal`). See [`docs/10-litellm-vs-mitmproxy.md`](10-litellm-vs-mitmproxy.md).
-- **No Anthropic key enters the sandbox.** The agent authenticates to LiteLLM with a scoped
-  virtual key; `ANTHROPIC_API_KEY` stays empty.
-- **SSH**: a bridge chain workstation → Incus → `docker:2222` (dropbear), set up once since the
-  hardened container's IP is fixed. SSH sessions are pinned to Claude Code by a forced command,
-  never a shell. See [`scripts/ssh-bridge.sh`](../scripts/ssh-bridge.sh).
+```bash
+cp .secret/litellm.env.example .secret/litellm.env     # set LITELLM_VIRTUAL_KEY and LITELLM_GATEWAY
+make full-lab
+scripts/check-matrix.sh --with-backend evidence/full-lab
+```
+
+Claude Code then writes a file in each container, and the gateway check runs: a foreign API key has to be
+refused, which `--with-backend` requires. The container only receives a scoped virtual key; the API key of the
+model provider stays on the gateway. [`local-model.md`](local-model.md) has the settings that worked for a local
+model.
+
+## With SSH access to the agent
+
+```bash
+cp config/ssh-authorized_keys.example config/ssh-authorized_keys     # put your public key in it
+make full-lab
+scripts/ssh-bridge.sh                                                # listens on 127.0.0.1:2200
+ssh -p 2200 agent@127.0.0.1                                          # opens Claude Code, never a shell
+```
+
+## Daily re-creation
+
+`scripts/recreate-daily.sh` replaces the hardened container by a new one. This erases the session state, not the
+content of `workspace/`. To schedule it in the instance:
+
+```bash
+incus exec lab-claude-host -- sh -c \
+  'cp /root/lab/scripts/systemd/* /etc/systemd/system/ && systemctl enable --now lab-recreate.timer'
+```
+
+## What was run
+
+All of the above was run on 2026-12-29 on Debian 12 with Incus 6.0.4, with
+[the scripted gateway](../tests/agent/scripted-gateway.js) in the place of LiteLLM
+([output](evidence/2026-12-29-full-lab/)). With a real LiteLLM gateway and real models, the lab was last run in
+July 2026, with an earlier version of the scripts ([output](evidence/2026-07-05-gateway/)). The CI does not cover
+the full lab.
