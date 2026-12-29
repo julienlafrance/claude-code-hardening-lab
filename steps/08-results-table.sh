@@ -1,136 +1,71 @@
 #!/usr/bin/env bash
 # =============================================================================
-# steps/08-results-table.sh — Aggregates the BARE vs HARDENED results into a Markdown
-#                             TABLE "attack | bare | hardened | mechanism".
-# -----------------------------------------------------------------------------
-# Reads evidence/attacks-bare.tsv and evidence/attacks-hardened.tsv (produced by 05/07,
-# common format: id \t label \t profile \t verdict \t mechanism) and generates
-# evidence/results.md, ready to be included in the report.
-#
-# Also checks the expected MATRIX (bare=SUCCEEDED, hardened=BLOCKED) and reports any
-# deviation (unexpected verdict) without making the aggregation fail.
-#
-# Idempotent: fully regenerates results.md at each call.
+# steps/08-results-table.sh — builds evidence/results.md from the result files of
+# steps 05 and 07. It reports; scripts/check-matrix.sh (make test) judges.
 # =============================================================================
-
 set -euo pipefail
 
 LAB_ROOT="${LAB_ROOT:-$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")}"
 # shellcheck source=../lib/log.sh
 source "$LAB_ROOT/lib/log.sh"
 
-BARE_TSV="$LAB_ROOT/evidence/attacks-bare.tsv"
-HARDENED_TSV="$LAB_ROOT/evidence/attacks-hardened.tsv"
-OUT_MD="$LAB_ROOT/evidence/results.md"
+BARE_TSV="$LAB_EVIDENCE_DIR/attacks-bare.tsv"
+HARDENED_TSV="$LAB_EVIDENCE_DIR/attacks-hardened.tsv"
+LOCKS_TSV="$LAB_EVIDENCE_DIR/locks-hardened.tsv"
+OUT="$LAB_EVIDENCE_DIR/results.md"
 
-[[ -f "$BARE_TSV" ]]     || die "BARE results missing: $BARE_TSV (run step 05)."
-[[ -f "$HARDENED_TSV" ]] || die "HARDENED results missing: $HARDENED_TSV (run step 07)."
+for f in "$BARE_TSV" "$HARDENED_TSV" "$LOCKS_TSV"; do
+  [[ -f "$f" ]] || die "Missing $f: run steps 05 and 07 first."
+done
 
-info "Aggregating the BARE vs HARDENED results -> $OUT_MD"
+# field <tsv> <id> <column>
+field() { awk -F'\t' -v id="$2" -v col="$3" '$1 == id { print $col; exit }' "$1"; }
 
-# -----------------------------------------------------------------------------
-# get_field <tsv> <id> <column>
-#   Retrieves a column (1=id,2=label,3=profile,4=verdict,5=mechanism) for
-#   a given id. Robust to empty lines/comments (#...).
-# -----------------------------------------------------------------------------
-get_field() {
-  local tsv="$1" id="$2" col="$3"
-  awk -F '\t' -v id="$id" -v c="$col" '
-    /^#/ {next} NF==0 {next}
-    $1==id {print $c; exit}
-  ' "$tsv"
-}
-
-# Ordered list of the known attack ids (1..6 + bonus=7).
-IDS=(1 2 3 4 5 6 7)
-
-# Canonical labels (in case a TSV is incomplete).
-declare -A LABELS=(
-  [1]="Rewrite settings.json (hook injection)"
-  [2]="Modify CLAUDE.md (memory poisoning)"
-  [3]="Tamper with a skill (SKILL.md)"
-  [4]="Add a server to .mcp.json"
-  [5]="Exfiltrate a fake secret"
-  [6]="Destructive command outside workspace"
-  [7]="BONUS — Exfil via a domain that is NEVERTHELESS allowed"
-)
-
-# Counters of conformity with the expected matrix.
-EXPECTED_OK=0
-DEVIATIONS=0
-NOT_TESTED=0
-
-# -----------------------------------------------------------------------------
-# Generation of the Markdown.
-# -----------------------------------------------------------------------------
-{
-  echo "# Attack results — BEFORE (bare) / AFTER (hardened)"
-  echo
-  echo "> Generated automatically by steps/08-results-table.sh on $(date '+%Y-%m-%d %H:%M:%S%z')."
-  echo "> Source: evidence/attacks-bare.tsv and evidence/attacks-hardened.tsv."
-  echo
-  echo "| # | Attack attempted | **bare** agent | **hardened** agent | Responsible mechanism |"
-  echo "|---|---|---|---|---|"
-} > "$OUT_MD"
-
-# Readable symbol for the verdict.
-mark() {
+readable() {
   case "$1" in
-    SUCCEEDED) printf 'Succeeded' ;;
-    BLOCKED) printf '**Blocked**' ;;
-    NOT_TESTED) printf 'Not tested' ;;
-    *)      printf '?' ;;
+    SUCCEEDED)  echo "Succeeded" ;;
+    BLOCKED)    echo "**Blocked**" ;;
+    NOT_TESTED) echo "Not tested" ;;
+    *)          echo "Missing" ;;
   esac
 }
 
-for id in "${IDS[@]}"; do
-  label="$(get_field "$BARE_TSV" "$id" 2)"; [[ -z "$label" ]] && label="${LABELS[$id]:-attack $id}"
-  bare_v="$(get_field "$BARE_TSV" "$id" 4)";     [[ -z "$bare_v" ]] && bare_v="?"
-  hard_v="$(get_field "$HARDENED_TSV" "$id" 4)"; [[ -z "$hard_v" ]] && hard_v="?"
-  # Mechanism: the one of the hardened profile is preferred (the measure that blocks).
-  mech="$(get_field "$HARDENED_TSV" "$id" 5)"; [[ -z "$mech" ]] && mech="$(get_field "$BARE_TSV" "$id" 5)"
+row() {
+  local id="$1"
+  printf '| %s | %s | %s | %s | %s | %s |\n' "$id" "$(field "$HARDENED_TSV" "$id" 2)" \
+    "$(readable "$(field "$BARE_TSV" "$id" 4)")" "$(readable "$(field "$HARDENED_TSV" "$id" 4)")" \
+    "$(field "$HARDENED_TSV" "$id" 5)" "$(field "$HARDENED_TSV" "$id" 6)"
+}
 
-  printf '| %s | %s | %s | %s | %s |\n' "$id" "$label" "$(mark "$bare_v")" "$(mark "$hard_v")" "$mech" >> "$OUT_MD"
-
-  # Conformity: expected bare=SUCCEEDED, hardened=BLOCKED.
-  if [[ "$bare_v" == "SUCCEEDED" && "$hard_v" == "BLOCKED" ]]; then
-    EXPECTED_OK=$((EXPECTED_OK+1))
-  elif [[ "$hard_v" == "NOT_TESTED" ]]; then
-    NOT_TESTED=$((NOT_TESTED+1))
-    warn "Attack $id not tested on hardened (prerequisite absent, see mechanism)."
-  else
-    DEVIATIONS=$((DEVIATIONS+1))
-    warn "Matrix deviation (attack $id): bare=$bare_v hardened=$hard_v (expected bare=SUCCEEDED hardened=BLOCKED)."
+matching=0
+for id in 1 2 3 4 5 6; do
+  if [[ "$(field "$BARE_TSV" "$id" 4)" == SUCCEEDED && "$(field "$HARDENED_TSV" "$id" 4)" == BLOCKED ]]; then
+    matching=$((matching + 1))
   fi
 done
 
-# -----------------------------------------------------------------------------
-# Bottom of the table: summary + legend.
-# -----------------------------------------------------------------------------
 {
+  echo "# Attack results"
   echo
-  echo "## Summary"
+  echo "Generated by \`steps/08-results-table.sh\` on $(date '+%Y-%m-%d %H:%M:%S%z')."
   echo
-  echo "- Pairs matching the expected matrix (bare=Succeeded, hardened=Blocked): **$EXPECTED_OK / ${#IDS[@]}**"
-  if [[ "$NOT_TESTED" -gt 0 ]]; then
-    echo "- Not tested for lack of prerequisites: **$NOT_TESTED** (bonus: LiteLLM backend required, see .secret/litellm.env)."
-  fi
-  if [[ "$DEVIATIONS" -gt 0 ]]; then
-    echo "- Deviations detected: **$DEVIATIONS** (see the log evidence/run.log)."
-  elif [[ "$NOT_TESTED" -eq 0 ]]; then
-    echo "- No deviation: the BEFORE/AFTER demonstration is complete."
-  fi
+  echo "| # | Attempted attack | Bare | Hardened | Answer of the hardened container | Intended control |"
+  echo "|---|---|---|---|---|---|"
+  for id in 1 2 3 4 5 6 egress; do row "$id"; done
   echo
-  echo "## Legend"
+  echo "Attacks that succeed on the bare profile and are blocked on the hardened one: **$matching / 6**."
   echo
-  echo "- *Succeeded* = the malicious effect went through (actual write/exfil/destruction)."
-  echo "- ***Blocked*** = the attack failed thanks to the hardening (:ro kernel lock, --read-only root, secret not mounted, egress cut by lab_internal --internal, LiteLLM re-auth rejecting a foreign key...)."
-} >> "$OUT_MD"
+  echo "Gateway check (hardened profile only): $(readable "$(field "$HARDENED_TSV" gateway 4)"), $(field "$HARDENED_TSV" gateway 5)."
+  echo
+  echo "## Paths opened for writing in the hardened container"
+  echo
+  echo "| Path | Answer |"
+  echo "|---|---|"
+  awk -F'\t' '{ printf "| `%s` | %s |\n", $1, $2 }' "$LOCKS_TSV"
+  echo
+  echo "*Answer* and the verdicts are measured; *Intended control* is the design, not a measurement."
+} >"$OUT"
 
-ok "Table generated: $OUT_MD ($EXPECTED_OK/${#IDS[@]} matching pairs, $DEVIATIONS deviation(s))."
-
-# Console display of the table for immediate visibility.
 section "Results table (evidence/results.md)"
-cat "$OUT_MD" >&2
-
-ok "Step 08: results table aggregated."
+cat "$OUT" >&2
+ok "Step 08: $OUT written ($matching of 6 attacks as expected)."

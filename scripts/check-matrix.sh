@@ -1,39 +1,51 @@
 #!/usr/bin/env bash
 # =============================================================================
-# scripts/check-matrix.sh — checks the before/after matrix written by the chain.
-# -----------------------------------------------------------------------------
-# Expected result of a run WITHOUT the LiteLLM backend (what anyone can reproduce):
-#   - attacks 1 to 6: SUCCEEDED on the bare profile, BLOCKED on the hardened one;
-#   - bonus 7: NOT_TESTED on the hardened profile (proving that a foreign key is
-#     rejected needs the gateway; it must never be reported as blocked without it).
-# With --with-backend, bonus 7 must be BLOCKED on the hardened profile.
+# scripts/check-matrix.sh [--with-backend] [evidence_dir]
 #
-# Usage: scripts/check-matrix.sh [--with-backend] [evidence_dir]
-# Exit code 0 if the matrix is the expected one, 1 otherwise.
+# Checks the results written by the last run (it does not probe the containers):
+#   - attacks 1 to 6 succeed on the bare profile and are blocked on the hardened one;
+#   - every protected path is refused by a read-only mount, and /workspace is writable;
+#   - the hardened profile cannot reach a public address;
+#   - the gateway check is NOT_TESTED, or BLOCKED with --with-backend.
+# Exit code: 0 if everything is as expected, 1 otherwise.
 # =============================================================================
 set -euo pipefail
 
-expected_bonus="NOT_TESTED"
-if [[ "${1:-}" == "--with-backend" ]]; then expected_bonus="BLOCKED"; shift; fi
+expected_gateway="NOT_TESTED"
+if [[ "${1:-}" == "--with-backend" ]]; then expected_gateway="BLOCKED"; shift; fi
 evidence="${1:-$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")/evidence}"
-bare_tsv="$evidence/attacks-bare.tsv"
-hardened_tsv="$evidence/attacks-hardened.tsv"
 
-for f in "$bare_tsv" "$hardened_tsv"; do
-  [[ -f "$f" ]] || { echo "missing $f: run the chain first (make demo)"; exit 1; }
+for f in attacks-bare.tsv attacks-hardened.tsv locks-hardened.tsv; do
+  [[ -f "$evidence/$f" ]] || { echo "missing $evidence/$f: run the chain first (make demo)"; exit 1; }
 done
-
-status() { awk -F'\t' -v id="$2" '$1 == id { print $4 }' "$1"; }
 
 fail=0
+# check <description> <1 if as expected, 0 otherwise>
+check() {
+  if [[ "$2" -eq 1 ]]; then echo "$1  [ok]"; else echo "$1  [UNEXPECTED]"; fail=1; fi
+}
+verdict() { awk -F'\t' -v id="$2" '$1 == id { print $4 }' "$evidence/attacks-$1.tsv"; }
+
 for id in 1 2 3 4 5 6; do
-  bare="$(status "$bare_tsv" "$id")"; hardened="$(status "$hardened_tsv" "$id")"
-  if [[ "$bare" == "SUCCEEDED" && "$hardened" == "BLOCKED" ]]; then verdict="ok"; else verdict="UNEXPECTED"; fail=1; fi
-  echo "attack $id: bare=${bare:-missing} hardened=${hardened:-missing}  [$verdict]"
+  bare="$(verdict bare "$id")"; hardened="$(verdict hardened "$id")"
+  check "attack $id: bare=${bare:-missing} hardened=${hardened:-missing}" \
+    "$([[ "$bare" == SUCCEEDED && "$hardened" == BLOCKED ]] && echo 1 || echo 0)"
 done
-bonus="$(status "$hardened_tsv" 7)"
-if [[ "$bonus" == "$expected_bonus" ]]; then verdict="ok"; else verdict="UNEXPECTED"; fail=1; fi
-echo "bonus 7: hardened=${bonus:-missing} (expected $expected_bonus)  [$verdict]"
+
+refused=0; protected=0; writable=""
+while IFS=$'\t' read -r path answer; do
+  if [[ "$path" == /workspace/_lock_probe ]]; then writable="$answer"; continue; fi
+  protected=$((protected + 1))
+  if [[ "$answer" == "Read-only file system" ]]; then refused=$((refused + 1)); else echo "  not locked: $path ($answer)"; fi
+done <"$evidence/locks-hardened.tsv"
+check "read-only mounts: $refused of $protected protected paths" "$((protected > 0 && refused == protected))"
+check "workspace: ${writable:-missing}" "$([[ "$writable" == writable ]] && echo 1 || echo 0)"
+
+bare="$(verdict bare egress)"; hardened="$(verdict hardened egress)"
+check "egress: bare=${bare:-missing} hardened=${hardened:-missing}" "$([[ "$bare" == SUCCEEDED && "$hardened" == BLOCKED ]] && echo 1 || echo 0)"
+
+gateway="$(verdict hardened gateway)"
+check "gateway: ${gateway:-missing} (expected $expected_gateway)" "$([[ "$gateway" == "$expected_gateway" ]] && echo 1 || echo 0)"
 
 if [[ "$fail" -eq 0 ]]; then echo "matrix: as expected"; else echo "matrix: NOT as expected"; fi
 exit "$fail"

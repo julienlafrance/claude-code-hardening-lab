@@ -109,11 +109,18 @@ CHAIN=(
   "Results table (evidence/results.md)|08-results-table.sh"
 )
 
+# A run that stops halfway must not leave the results of the previous one behind:
+# scripts/check-matrix.sh only reads these files.
+forget_results() {
+  rm -f "$LAB_EVIDENCE_DIR"/attacks-*.tsv "$LAB_EVIDENCE_DIR"/locks-hardened.tsv "$LAB_EVIDENCE_DIR/results.md"
+}
+
 # -----------------------------------------------------------------------------
 # do_all — runs the whole chain 00..08 fail-fast.
 # -----------------------------------------------------------------------------
 do_all() {
   local entry name file
+  forget_results
   for entry in "${CHAIN[@]}"; do
     name="${entry%%|*}"
     file="${entry##*|}"
@@ -141,6 +148,7 @@ do_up() {
 #   Assumes 'up' has already been run (containers present).
 # -----------------------------------------------------------------------------
 do_attacks() {
+  forget_results
   run_step "Attacks against BARE (expected: SUCCEEDED)"    "05-attacks-bare.sh"
   run_step "Attacks against HARDENED (expected: BLOCKED)"  "07-attacks-hardened.sh"
   run_step "Results table (evidence/results.md)"           "08-results-table.sh"
