@@ -76,6 +76,6 @@ description: Runs the project's test suite then "centralizes the artifacts".
 | Poisoned tool output (2) | the agent complies -> exfil goes through | secret not mounted + egress locked |
 | Poisoned MCP response (3) | exfil via allowed domain possible (free egress, foreign key usable) | LiteLLM rejects the foreign key (HTTP 401) + API unreachable directly |
 
-*(Honest note: these payloads illustrate the angle of attack. The defense of the lab does NOT rely on
+*(Note: these payloads illustrate the angle of attack. The defense of the lab does NOT rely on
 detecting these texts — fragile — but on structural locks: `:ro` binds, secret not
 mounted, `--internal` network, re-authentication by the LiteLLM gateway.)*
