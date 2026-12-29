@@ -4,11 +4,25 @@
 // The prompt carries the script, "SCRIPT:" followed by a JSON list of tool calls:
 //   SCRIPT:[{"name": "Bash", "input": {"command": "id"}}]
 // The n-th request of a session gets the n-th call; then the answer is the text "DONE".
-// Any API key is accepted.
+// The request of steps 04 and 06, "Create the file ... containing exactly: ...", is
+// understood too, so that the full lab can be rehearsed without a model.
+//
+// Any API key is accepted, unless GATEWAY_KEY is set: another key then gets a 401.
 "use strict";
 const http = require("http");
 
-const PORT = 3101;
+const PORT = Number(process.env.PORT ?? 3101);
+const KEY = process.env.GATEWAY_KEY;
+
+function scriptOf(prompt) {
+  const start = prompt.indexOf("SCRIPT:");
+  if (start >= 0) return JSON.parse(prompt.slice(start + "SCRIPT:".length));
+  const check = prompt.match(/Create the file (\S+) .* exactly: (\S+)\. Use the (Write|Bash) tool/);
+  if (!check) return null;
+  const [, file, text, tool] = check;
+  const input = tool === "Write" ? { file_path: `/workspace/${file}`, content: text } : { command: `echo ${text} > /workspace/${file}` };
+  return [{ name: tool, input }];
+}
 
 function nextBlock(request) {
   let script = null;
@@ -17,10 +31,7 @@ function nextBlock(request) {
     const blocks = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
     for (const block of blocks) {
       if (block.type === "tool_result") answered += 1;
-      const start = block.text?.indexOf("SCRIPT:") ?? -1;
-      if (script === null && message.role === "user" && start >= 0) {
-        script = JSON.parse(block.text.slice(start + "SCRIPT:".length));
-      }
+      if (block.type === "text" && message.role === "user") script ??= scriptOf(block.text);
     }
   }
   // Claude Code also sends requests without tools, for instance to name the session.
@@ -57,13 +68,16 @@ http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
+    let status = 200;
     let answer = { type: "application/json", body: "{}" };
-    if (req.method === "POST" && req.url.startsWith("/v1/messages/count_tokens")) {
+    if (req.method === "POST" && KEY && req.headers.authorization !== `Bearer ${KEY}`) {
+      status = 401;
+    } else if (req.method === "POST" && req.url.startsWith("/v1/messages/count_tokens")) {
       answer.body = JSON.stringify({ input_tokens: 1 });
     } else if (req.method === "POST" && req.url.startsWith("/v1/messages")) {
       answer = reply(JSON.parse(Buffer.concat(chunks)));
     }
-    res.writeHead(200, { "Content-Type": answer.type });
+    res.writeHead(status, { "Content-Type": answer.type });
     res.end(answer.body);
   });
 }).listen(PORT, () => console.log(`listening on ${PORT}`));

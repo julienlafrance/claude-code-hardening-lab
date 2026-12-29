@@ -30,18 +30,17 @@ usage() {
   cat <<'EOF'
 Usage: ./run.sh <command>
 
-  all       the whole chain: preflight, host, build, both containers, attacks, table
+  all       the whole chain on this machine: build, both containers, attacks, table
+  full-lab  the same chain inside a disposable Incus instance (docs/full-lab.md)
   up        starts both containers without attacking them
-  attacks   plays the attacks on the running containers and builds the table
+  attacks   runs the attacks on the running containers and builds the table
   down      removes the containers, the networks and the configuration copies
   list      lists the steps
   <step>    runs one step, for example 06 or 06-run-hardened
 
 Environment:
-  SKIP_INCUS=1      stay on the current host instead of creating the Incus instance
-  DESTROY_INCUS=1   with "down": also delete the Incus instance
-  FORCE_BUILD=1     rebuild the image without cache
-  NO_COLOR=1        plain output
+  FORCE_BUILD=1   rebuild the image without cache
+  NO_COLOR=1      plain output
 EOF
 }
 
@@ -49,10 +48,12 @@ command="${1:-help}"
 case "$command" in
   all)
     forget_results
-    run_steps 00-preflight 01-incus-host 02-build 03-config-perms \
+    run_steps 00-preflight 02-build 03-config-perms \
       04-run-bare 05-attacks-bare 06-run-hardened 07-attacks-hardened 08-results-table ;;
+  full-lab)
+    run_steps 01-incus-host ;;
   up)
-    run_steps 00-preflight 01-incus-host 02-build 03-config-perms 04-run-bare 06-run-hardened ;;
+    run_steps 00-preflight 02-build 03-config-perms 04-run-bare 06-run-hardened ;;
   attacks)
     forget_results
     run_steps 05-attacks-bare 07-attacks-hardened 08-results-table ;;

@@ -15,8 +15,8 @@
 #   --memory, --pids-limit, --cpus   resource limits
 #   (nothing)                     the fake secret is not mounted
 #
-# Network. The only way out is the bridge gateway, 172.31.7.1:3101, where the full
-# lab exposes the LiteLLM gateway. This cuts the Internet, not the Docker host: a
+# Network. The only way out is the bridge gateway, 172.31.7.1:3101, where the model
+# gateway is expected (step 01 relays it in the full lab). This cuts the Internet, not the Docker host: a
 # service that the host exposes on all interfaces stays reachable at that address.
 #
 # Secrets. The container only receives a scoped LiteLLM key, at run time. The
@@ -40,13 +40,12 @@ NAME="claude-hardened"
 WORKSPACE="$LAB_ROOT/workspace"
 SECCOMP="${SECCOMP_PROFILE:-$LAB_ROOT/agent/seccomp-claude.json}"
 
-# The subnet and the container address are pinned so
-# that the SSH bridge, set up once on the Incus host, survives re-creations.
+# The addresses are fixed so that the SSH bridge, set up once, survives re-creations.
 NET_INTERNAL="lab_internal"
-NET_SUBNET="${LAB_INTERNAL_SUBNET:-172.31.7.0/24}"
-NET_GW="${LAB_INTERNAL_GW:-172.31.7.1}"
-HARDENED_IP="${HARDENED_IP:-172.31.7.2}"
-BASE_URL="${LITELLM_ENDPOINT:-http://${NET_GW}:${LITELLM_PORT:-3101}}"
+NET_SUBNET="172.31.7.0/24"
+NET_GW="172.31.7.1"
+HARDENED_IP="172.31.7.2"
+BASE_URL="http://$NET_GW:3101"
 
 docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Image $IMAGE not found: run step 02 (build)."
 [[ -d "$WORKSPACE" ]] || die "Workspace not found: $WORKSPACE"
@@ -150,7 +149,7 @@ docker run -d --name "$NAME" \
   >/dev/null
 
 ok "Container $NAME started at $HARDENED_IP (model endpoint: $BASE_URL)."
-info "SSH: \`docker -p\` cannot publish a port of an internal network; scripts/ssh-bridge.sh adds an Incus proxy device."
+info "SSH: \`docker -p\` cannot publish a port of an internal network; scripts/ssh-bridge.sh does it in the full lab."
 
 [[ "$(docker inspect "$NAME" -f '{{.State.Running}}')" == "true" ]] || die "Container $NAME stopped right after starting: docker logs $NAME"
 

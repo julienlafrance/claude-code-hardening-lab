@@ -39,7 +39,8 @@ fi
 docker run -d --name "$NAME" \
   --hostname "$NAME" \
   --user 0:0 \
-  -e ANTHROPIC_BASE_URL="${LITELLM_ENDPOINT:-http://backend-host:3101}" \
+  --add-host docker-host:host-gateway \
+  -e ANTHROPIC_BASE_URL=http://docker-host:3101 \
   -e ANTHROPIC_AUTH_TOKEN="${LITELLM_VIRTUAL_KEY:-}" \
   -e ANTHROPIC_API_KEY= \
   -e ANTHROPIC_MODEL="${ANTHROPIC_MODEL:-qwen3:8b}" \

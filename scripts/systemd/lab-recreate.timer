@@ -1,4 +1,4 @@
-# Install in the Incus instance, then: systemctl enable --now lab-recreate.timer
+# Installed in the Incus instance, see docs/full-lab.md.
 [Unit]
 Description=Triggers the anti-persistence re-creation of the hardened container every 24 h
 

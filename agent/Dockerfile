@@ -1,9 +1,10 @@
 # =============================================================================
 # claude-hardened:latest — Claude Code and the few tools it needs.
 #
-# The bare and hardened profiles share this image: what the lab compares is the
-# `docker run` options (steps/04-run-bare.sh, steps/06-run-hardened.sh). No key or
-# token is copied here, since a secret in a layer leaks with the image.
+# The bare and hardened containers share this image: they differ by their `docker run`
+# options and by the configuration copy they mount (steps/04-run-bare.sh,
+# steps/06-run-hardened.sh). No key or token is copied here, since a secret in a layer
+# leaks with the image.
 #
 # Build: docker build -t claude-hardened:latest -f agent/Dockerfile agent/
 # =============================================================================

@@ -7,5 +7,4 @@ scoped and revocable, never the master key:
 cp .secret/litellm.env.example .secret/litellm.env
 ```
 
-`litellm.env` is ignored by git and loaded by `lib/log.sh`. In the Incus instance it goes to
-`/root/lab/.secret/litellm.env`.
+`litellm.env` is ignored by git and loaded by `lib/log.sh`. `make full-lab` copies it into the Incus instance.

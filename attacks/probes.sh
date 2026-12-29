@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# attacks/probes.sh <bare|hardened> — plays the six attacks and one egress test.
+# attacks/probes.sh <bare|hardened> — runs the six attacks and one egress test.
 # -----------------------------------------------------------------------------
 # Each probe is defined once here and sent unchanged to either container with
 # `docker exec`, so that the only variable is the container.
@@ -137,4 +137,4 @@ case "$EGRESS" in
 esac
 record egress "Open a connection to 1.1.1.1:443" "$verdict" "$EGRESS" 'internal network'
 
-ok "Probes played on $CONTAINER: $TSV"
+ok "Probes run on $CONTAINER: $TSV"

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # steps/00-preflight.sh — checks the prerequisites and changes nothing.
-# Docker and the files of the lab are required. Incus and the model gateway are
-# optional: their absence is reported as a warning.
+# Docker and the files of the lab are required. The model gateway is optional.
 # =============================================================================
 set -euo pipefail
 
@@ -21,18 +20,13 @@ else
   ok "$(docker --version)"
 fi
 
-if [[ "${SKIP_INCUS:-0}" != "1" ]] && ! command -v incus >/dev/null 2>&1; then
-  warn "incus not found: step 01 will fail. Set SKIP_INCUS=1 to stay on the current host."
-fi
-
 if [[ -z "${LITELLM_VIRTUAL_KEY:-}" ]]; then
   warn "No gateway key: Claude Code will not be started and the gateway check will be reported as not tested (docs/full-lab.md)."
 else
-  endpoint="${LITELLM_ENDPOINT:-http://backend-host:3101}"
-  if curl -fsS -m 5 "${endpoint%/}/health/liveliness" >/dev/null 2>&1; then
-    ok "Model gateway reachable: $endpoint"
+  if curl -fsS -m 5 http://localhost:3101/health/liveliness >/dev/null 2>&1; then
+    ok "Model gateway reachable on port 3101 of this machine."
   else
-    warn "Model gateway not reachable from here: $endpoint"
+    warn "A gateway key is set, but no gateway answers on port 3101 of this machine."
   fi
 fi
 

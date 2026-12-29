@@ -1,4 +1,4 @@
-# Install in /etc/systemd/system/ of the Incus instance. ExecStart assumes where the lab was copied.
+# Installed in the Incus instance, see docs/full-lab.md.
 [Unit]
 Description=Lab - anti-persistence re-creation of the hardened Claude Code container
 Wants=network-online.target

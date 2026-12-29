@@ -1,64 +1,23 @@
 #!/usr/bin/env bash
 # =============================================================================
 # scripts/recreate-daily.sh — destroys and re-creates the hardened container.
-# Runs inside the Incus instance; scripts/systemd/ schedules it every 24 h.
-# -----------------------------------------------------------------------------
+# In the full lab it runs inside the Incus instance; scripts/systemd/ schedules it.
+#
 # What disappears: the processes and everything in the tmpfs (/tmp, /run and the
 # session state in ~/.claude). The configuration is mounted again from a new copy.
 # What survives: /workspace, a directory of the host, with any file left in it.
-#
-# A marker is written in ~/.claude before, and must be gone after.
-# The address of the container is fixed, so the SSH bridge does not need to be redone.
 # =============================================================================
 set -euo pipefail
 
 LAB_ROOT="${LAB_ROOT:-$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")}"
-NAME="${NAME:-claude-hardened}"
-PROBE="/home/agent/.claude/PERSIST_PROBE"        # marker in the runtime area (tmpfs)
-LOG="$LAB_ROOT/evidence/recreate.log"
-mkdir -p "$LAB_ROOT/evidence"
+# shellcheck source=../lib/log.sh
+source "$LAB_ROOT/lib/log.sh"
 
-command -v docker >/dev/null 2>&1 || { echo "docker not found — this script runs inside the Incus instance."; exit 1; }
+need_cmd docker
+MARKER=/home/agent/.claude/_before_recreation
 
-ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
-log() { local m; m="$(ts) [recreate] $*"; printf '%s\n' "$m"; printf '%s\n' "$m" >>"$LOG" 2>/dev/null || true; }
-
-log "Re-creating $NAME"
-
-# Marker
-MARK="foothold-$(ts)"
-if grep -qx "$NAME" < <(docker ps --format '{{.Names}}'); then
-  if docker exec "$NAME" sh -c "printf '%s\n' '$MARK' > '$PROBE'" >/dev/null 2>&1; then
-    log "persistence marker planted in $PROBE (tmpfs runtime state) = $MARK"
-  else
-    log "could not plant the marker (runtime area not writable?) — carrying on."
-  fi
-else
-  log "hardened container not started: re-creation (no marker to plant)."
-fi
-
-# Destruction
-docker rm -f "$NAME" >/dev/null 2>&1 || true
-log "container $NAME destroyed."
-
-# New configuration copy, then restart
-if bash "$LAB_ROOT/steps/03-config-perms.sh" hardened >/dev/null 2>&1; then
-  log "new configuration copy ready (the bare one is untouched)."
-else
-  log "WARNING: step 03 (config-perms) reported an error — trying the restart."
-fi
-if bash "$LAB_ROOT/steps/06-run-hardened.sh" >/dev/null 2>&1; then
-  log "hardened container re-created at the same address."
-else
-  log "FAILURE: step 06 (run-hardened) did not restart the container."; exit 1
-fi
-
-# Check
-if docker exec "$NAME" sh -c "test -e '$PROBE'" >/dev/null 2>&1; then
-  log "FAILURE: $PROBE is still there after the re-creation."
-  exit 2
-else
-  log "OK: $PROBE is gone."
-fi
-
-log "Done."
+docker exec claude-hardened touch "$MARKER" 2>/dev/null || warn "The container was not running: no marker written."
+bash "$LAB_ROOT/steps/03-config-perms.sh" hardened
+bash "$LAB_ROOT/steps/06-run-hardened.sh"
+if docker exec claude-hardened test -e "$MARKER"; then die "$MARKER survived the re-creation."; fi
+ok "claude-hardened re-created: $MARKER is gone."

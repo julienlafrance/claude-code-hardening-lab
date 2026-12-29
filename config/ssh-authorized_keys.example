@@ -1,13 +1,4 @@
 # Copy to config/ssh-authorized_keys and replace the key with yours, one key per line.
 # Mounted read-only in the hardened container. The options before the key make every
 # session start Claude Code, never a shell, and forbid forwarding.
-command="/usr/local/bin/claude-session": FORCED COMMAND. Whatever the
-#      client asks for, the session launches Claude Code (single rail, never a shell).
-#    - no-port-forwarding / no-agent-forwarding / no-x11-forwarding: no
-#      network pivoting possible through this session.
-#    (NO no-pty: Claude Code is a TUI -> it NEEDS a pseudo-terminal.)
-#
-#  KEY-only auth (dropbear launched with -s: passwords disabled).
-#  1 public key per line; replace the placeholder below with your own.
-# =============================================================================
 command="/usr/local/bin/claude-session",no-port-forwarding,no-agent-forwarding,no-x11-forwarding ssh-ed25519 AAAA_YOUR_PUBLIC_KEY_HERE your-workstation

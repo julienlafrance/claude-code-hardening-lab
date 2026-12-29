@@ -2,8 +2,6 @@
 # =============================================================================
 # steps/09-teardown.sh — removes the containers, the networks and the temporary
 # files. The evidence and the image are kept.
-#
-# The Incus instance is kept too, unless DESTROY_INCUS=1.
 # KEEP_RUNTIME=1 keeps the configuration copies, to see what the attacks rewrote.
 # =============================================================================
 set -euo pipefail
@@ -31,10 +29,4 @@ rm -f "$LAB_ROOT/workspace/_healthcheck_bare.txt" "$LAB_ROOT/workspace/_healthch
 if [[ "${KEEP_RUNTIME:-0}" != "1" ]]; then
   __rm_runtime_dir "$RUNTIME_DIR"
   [[ ! -d "$RUNTIME_DIR" ]] || warn "$RUNTIME_DIR could not be removed completely (files owned by root)."
-fi
-
-if [[ "${DESTROY_INCUS:-0}" == "1" ]]; then
-  bash "$LAB_ROOT/scripts/incus-host.sh" destroy
-elif command -v incus >/dev/null 2>&1 && incus info lab-claude-host >/dev/null 2>&1; then
-  info "The Incus instance lab-claude-host is kept. DESTROY_INCUS=1 deletes it."
 fi

@@ -3,26 +3,26 @@
 LAB_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 RUN      := bash "$(LAB_ROOT)/run.sh"
 
-export SKIP_INCUS DESTROY_INCUS FORCE_BUILD
+export FORCE_BUILD
 
-.PHONY: help install demo test test-agent lint clean all up attacks
+.PHONY: help install demo test test-agent lint clean full-lab
 
 help:
 	@echo "With Docker only:"
-	@echo "  make demo      build the image, start both containers, play the attacks"
+	@echo "  make demo      build the image, start both containers, run the attacks"
 	@echo "  make test      check the results of the last run"
 	@echo "  make test-agent  run Claude Code in the hardened container against a scripted gateway"
 	@echo "  make lint      ShellCheck on every script (warnings are errors)"
 	@echo "  make clean     remove the containers and networks"
 	@echo "  make install   build the image only"
-	@echo "Full lab (docs/full-lab.md): make all | up | attacks"
-	@echo "Single step: ./run.sh 06"
+	@echo "  make full-lab  the same demo inside an Incus instance (docs/full-lab.md)"
+	@echo "Other commands and single steps: ./run.sh help"
 
 install:
 	@$(RUN) 02-build
 
 demo:
-	@SKIP_INCUS=1 $(RUN) all
+	@$(RUN) all
 
 test:
 	@bash "$(LAB_ROOT)/scripts/check-matrix.sh"
@@ -37,5 +37,5 @@ lint:
 clean:
 	@$(RUN) down
 
-all up attacks:
-	@$(RUN) $@
+full-lab:
+	@$(RUN) full-lab

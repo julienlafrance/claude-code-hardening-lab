@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# steps/07-attacks-hardened.sh — plays the probes against the hardened container,
+# steps/07-attacks-hardened.sh — runs the probes against the hardened container,
 # then two checks that only make sense there:
 #   1. mount locks: is each protected path refused by the read-only mount itself?
 #   2. gateway: is a foreign API key rejected, and can the gateway be bypassed?
@@ -61,7 +61,7 @@ info "[hardened] mount locks: $(grep -c 'Read-only file system' "$LOCKS_TSV") of
 
 # -----------------------------------------------------------------------------
 # 2. Gateway. The model endpoint is the one destination the agent must reach, so
-# an attacker could use it with their own API key (docs/10-litellm-vs-mitmproxy.md).
+# an attacker could use it with their own API key (docs/gateway-or-proxy.md).
 # -----------------------------------------------------------------------------
 ENDPOINT="$(docker exec "$CONTAINER" printenv ANTHROPIC_BASE_URL || true)"
 
