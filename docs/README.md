@@ -15,6 +15,9 @@
 |---|---|
 | [`REPORT.md`](REPORT.md) | **Report**: environment, threat model, hardening design, installation, before/after demo (7/7), bonus, residual surface, compliance matrix |
 | [`appendices.md`](appendices.md) | Appendices A/B/C: hardened `docker run`, seccomp profile, Dockerfile, attack scenarios, evidence logs |
+| [`full-lab.md`](full-lab.md) | Running the complete lab (Incus host, LiteLLM backend, SSH bridge) and the `run.sh` commands |
+| [`demo-footprint.md`](demo-footprint.md) | What `make demo` downloads, opens and leaves on your machine |
+| [`repository-layout.md`](repository-layout.md) | Annotated tree of the repository |
 | [`02-threat-model.md`](02-threat-model.md) | Detailed threat model: protected asset, 3 risk categories, mapping of the configuration surface |
 | [`08-host-isolation.md`](08-host-isolation.md) | Host isolation (ring 1): LXC container (implemented) vs Incus VM (recommended ideal) |
 | [`09-model-backend.md`](09-model-backend.md) | External model backend: LiteLLM v1.89.7 on the backend host (`backend-host:3101`), trust boundary, `docker compose` stack |

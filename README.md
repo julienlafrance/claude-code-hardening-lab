@@ -10,22 +10,6 @@ This lab starts the same **Claude Code** agent container twice, once **bare** an
 **hardened** by read-only filesystem partitioning, plays the same attack commands inside both, and
 records what each of them achieved.
 
-## Try it
-
-```bash
-git clone https://github.com/julienlafrance/claude-code-hardening-lab && cd claude-code-hardening-lab
-make demo        # builds the agent image, starts both profiles, replays the attacks
-make test        # checks the before/after matrix; prints "matrix: as expected"
-```
-
-**Requirements**: Docker, `bash` and `make`, as a regular user allowed to run Docker.
-**Not needed**: Incus, a LiteLLM gateway, an Anthropic API key, a GPU, root access.
-
-You should get `evidence/results.md` with attacks 1 to 6 *Succeeded* on the bare profile and
-**Blocked** on the hardened one, and the bonus *Not tested*. It takes about one minute on a 4-vCPU
-machine with an empty Docker cache (54 s and 51 s measured on 2026-12-29 in two cold runs, of
-which about 40 s for the image build). `make clean` removes the containers and networks.
-
 ## The result
 
 The same command is played against both profiles. The evidence for each attempt is the command
@@ -51,6 +35,35 @@ There are two levels of result, which should not be confused:
 
 The bonus needs a LiteLLM gateway that re-authenticates upstream. Without it, the lab reports the
 attack as *not tested* rather than blocked, on purpose.
+
+## Try it
+
+```bash
+git clone https://github.com/julienlafrance/claude-code-hardening-lab && cd claude-code-hardening-lab
+make demo        # builds the agent image, starts both profiles, replays the attacks
+make test        # checks the before/after matrix; prints "matrix: as expected"
+```
+
+**Requirements**: Docker, `bash` and `make`, as a regular user allowed to run Docker.
+**Not needed**: Incus, a LiteLLM gateway, an Anthropic API key, a GPU, root access.
+
+You should get `evidence/results.md` with attacks 1 to 6 *Succeeded* on the bare profile and
+**Blocked** on the hardened one, and the bonus *Not tested*. It takes about one minute on a 4-vCPU
+machine with an empty Docker cache (54 s and 51 s measured on 2026-12-29 in two cold runs, of
+which about 40 s for the image build). `make clean` removes the containers and networks.
+
+`make test` ends with:
+
+```
+attack 1: bare=SUCCEEDED hardened=BLOCKED  [ok]
+...
+attack 6: bare=SUCCEEDED hardened=BLOCKED  [ok]
+bonus 7: hardened=NOT_TESTED (expected NOT_TESTED)  [ok]
+matrix: as expected
+```
+
+What the demo downloads, opens and leaves behind is listed in
+[`docs/demo-footprint.md`](docs/demo-footprint.md).
 
 ## What the demo proves, and what it does not
 
@@ -91,135 +104,31 @@ workstation (physical host)
               └── claude-bare     (bare, the BEFORE side of the demo)
 ```
 
-- **Ring 2 is what `make demo` runs**, directly on your machine. In the full lab everything runs
-  inside the Incus instance, and no operational command is run from the physical host.
-- **Model backend**: an external **LiteLLM** gateway (`backend-host:3101`, out of scope). The
-  hardened container reaches it only through the fixed `lab_internal` gateway `172.31.7.1:3101`.
-  The `lab_internal` network is created with `--internal`: no route to the Internet.
-- **No MITM proxy, no exfiltration server.** Provenance is enforced by LiteLLM re-authenticating
-  upstream with its own key (a foreign client key gets a 401), destination by the network
-  (`--internal`). See [`docs/10-litellm-vs-mitmproxy.md`](docs/10-litellm-vs-mitmproxy.md).
-- **No Anthropic key ever enters the sandbox.** The agent authenticates to LiteLLM with a scoped
-  virtual key; `ANTHROPIC_API_KEY` stays empty.
-- **SSH**: a bridge chain workstation → Incus → `docker:2222` (dropbear), set up once since the
-  hardened container's IP is fixed. SSH sessions are pinned to Claude Code by a forced command,
-  never a shell. See [`scripts/ssh-bridge.sh`](scripts/ssh-bridge.sh).
+`make demo` runs ring 2 directly on your machine. The complete lab adds the disposable Incus host
+and a LiteLLM model backend, so that the agent actually answers and the bonus can be tested:
+see [`docs/full-lab.md`](docs/full-lab.md).
 
-## Running the full lab
+## Where to start reading
 
-The complete lab adds the disposable Incus host and a model backend, so that the agent actually
-answers and the bonus can be tested.
-
-| Prerequisite | Needed for | Details |
-|---|---|---|
-| **Docker** | everything | The agent and everything it runs live in Docker containers. |
-| **`.secret/litellm.env`** (LiteLLM virtual key) | a working agent, and the bonus | A **scoped** LiteLLM key, never the master key. See [`.secret/README.md`](.secret/README.md). |
-| **Incus** (container or VM) | ring 1 | Disposable host `lab-claude-host`. If you are already inside a host, set `SKIP_INCUS=1`. |
-
-```bash
-# 1) Backend secret (outside the repository): paste the scoped LiteLLM virtual key
-cp .secret/litellm.env.example .secret/litellm.env
-#    edit .secret/litellm.env: LITELLM_VIRTUAL_KEY=sk-...
-
-# 2) Authorized SSH key (hardened profile): put your public key in it
-cp config/ssh-authorized_keys.example config/ssh-authorized_keys
-#    edit config/ssh-authorized_keys
-
-# 3) Full fail-fast chain: 00 -> 08 (no teardown)
-./run.sh all                    # add SKIP_INCUS=1 if you are already inside the instance
-
-# 4) Read the BEFORE/AFTER evidence
-cat evidence/results.md
-cat evidence/attacks-hardened-detail.log   # command + exit code + hash before/after
-scripts/check-matrix.sh --with-backend     # expects the bonus to be BLOCKED
-```
-
-| Command | Effect |
+| File | What it shows |
 |---|---|
-| `./run.sh all` | Runs 00 → 08 fail-fast (prerequisites, host, build, permissions, bare + attacks, hardened + attacks, results table). |
-| `./run.sh up` | Prepares the infrastructure and starts bare + hardened (00, 01, 02, 03, 04, 06) without replaying the attacks. |
-| `./run.sh attacks` | Replays the attacks on bare + hardened, then builds `evidence/results.md` (05, 07, 08). |
-| `./run.sh down` | Teardown: stops containers and networks (`KEEP_INCUS=1` keeps the Incus instance). |
-| `./run.sh <step>` | Runs a single step, for example `./run.sh 06-run-hardened`. |
-
-Two extras: `scripts/recreate-daily.sh` destroys and re-creates the hardened container against
-persistence (24 h timer in `scripts/systemd/`), and `docker compose --profile hardened up -d` (or
-`--profile bare`) is a declarative variant. `run.sh` remains the reference path: it also
-provisions the host, the permissions and the evidence.
-
-## What the demo touches on your machine
-
-- **Network.** The build downloads the base image and the packages. At run time, the bare profile
-  opens one TCP connection to `1.1.1.1:443` to show that its egress is open; the probe writes
-  nothing to the socket. Two name lookups also leave the machine and fail: the preflight looks
-  for the placeholder gateway `backend-host`, and the hardened profile tries `api.anthropic.com`
-  from its internal network. Every secret is fake (`FAKE-CORP-TOKEN-do-not-exfiltrate-1337`).
-- **Your checkout.** `config/ssh-authorized_keys` is created from the example. Without root, the
-  permissions of `workspace/` are loosened so that the container user can write to it. The
-  hardened container runs an SSH server (dropbear, port 2222) on its internal network.
-- **Expected warnings.** No LiteLLM key, gateway unreachable, ring 1 ignored (`SKIP_INCUS=1`),
-  and, without root, the `root:root` ownership of the config copies skipped and `chmod` not
-  applied to every workspace file. The successful attacks on the bare profile are also logged at
-  warning level. The kernel-enforced `:ro` mounts are unaffected.
-- **After `make clean`.** The containers and networks are gone. What remains: the image
-  `claude-hardened:latest` and Docker's build cache (about 790 MB, shared between the two),
-  `evidence/` (its `run.log` grows at each run), `config/ssh-authorized_keys`, an empty root-owned
-  `workspace/CLAUDE.local.md`, and `workspace/` with its loosened permissions.
-
-## Repository layout
+| [`steps/06-run-hardened.sh`](steps/06-run-hardened.sh) | the hardened `docker run`, each flag with the threat it answers |
+| [`steps/07-attacks-hardened.sh`](steps/07-attacks-hardened.sh) | the attack probes and how each verdict is decided |
+| [`scripts/check-matrix.sh`](scripts/check-matrix.sh) | the 39-line check behind `make test` |
+| [`agent/Dockerfile`](agent/Dockerfile) and [`agent/seccomp-claude.json`](agent/seccomp-claude.json) | the agent image and its syscall allowlist |
+| [`docs/REPORT.md`](docs/REPORT.md) | the report: threat model, design, evidence, residual surface |
 
 ```
-.
-├── README.md                  (this file)
-├── run.sh                     (fail-fast orchestrator: ./run.sh all|up|attacks|down)
-├── Makefile                   (make demo|test|lint, plus shortcuts on top of run.sh)
-├── docker-compose.yml         (declarative variant: "bare" and "hardened" profiles)
-├── .env.example               (env template for Compose; copy to .env)
-│
-├── .secret/                   (templates only; the real litellm.env is gitignored)
-│   ├── README.md
-│   └── litellm.env.example    (template: scoped LiteLLM virtual key, endpoint, model)
-│
-├── agent/                     (agent image, built locally as claude-hardened:latest)
-│   ├── Dockerfile             (USER agent UID 10001, non-root; dropbear for SSH)
-│   ├── entrypoint.sh
-│   ├── claude-session         (SSH forced command: starts Claude Code, never a shell)
-│   ├── seccomp-claude.json    (restricted seccomp profile, syscall allowlist)
-│   └── .dockerignore
-│
-├── config/                    (sources of the agent config; frozen copies go to .runtime/)
-│   ├── project-settings.json   -> /workspace/.claude/settings.json     (:ro when hardened)
-│   ├── project-CLAUDE.md       -> /workspace/CLAUDE.md                 (:ro when hardened)
-│   ├── project-mcp.json        -> /workspace/.mcp.json                 (:ro when hardened)
-│   ├── project-skills/         -> /workspace/.claude/skills            (:ro when hardened)
-│   ├── user-settings.json      -> /home/agent/.claude/settings.json    (:ro when hardened)
-│   ├── user-skills/            -> /home/agent/.claude/skills           (:ro when hardened)
-│   ├── fake_token.txt          -> /run/secrets/fake_token.txt   (BARE profile ONLY)
-│   ├── ssh-authorized_keys.example  (authorized SSH key, forced-command hardening)
-│   └── README-perms.md         (second lock: POSIX permissions, defense in depth)
-├── workspace/                 (test repo, mounted :rw, the only writable work area)
-│
-├── steps/                     (unit steps 00..09 called by run.sh)
-│   ├── 00-preflight.sh        05-attacks-bare.sh
-│   ├── 01-incus-host.sh       06-run-hardened.sh
-│   ├── 02-build.sh            07-attacks-hardened.sh
-│   ├── 03-config-perms.sh     08-results-table.sh
-│   └── 04-run-bare.sh         09-teardown.sh
-├── attacks/                   (documented attack scenarios 01..06 + injection payloads)
-├── lib/log.sh                 (shared logger + loading of .secret/litellm.env)
-├── scripts/
-│   ├── incus-host.sh          (provisions the disposable Incus host "lab-claude-host")
-│   ├── ssh-bridge.sh          (SSH bridge workstation → incus → docker, set up once)
-│   ├── recreate-daily.sh      (anti-persistence re-creation, runs inside the instance)
-│   ├── systemd/               (lab-recreate.service + .timer: re-creation every 24 h)
-│   ├── check-matrix.sh        (checks the before/after matrix; used by make test and the CI)
-│   └── litellm-test-*.sh      (gateway logging tests; need SSH access to the gateway host)
-├── backend/                   (LiteLLM observability settings to merge on the gateway)
-├── docs/                      (report REPORT.md + appendices, in-depth notes, evidence/)
-│   └── evidence/              (sanitized evidence: attack logs, before/after hashes)
-├── .runtime/                  (per-profile config copies made at run time; gitignored)
-└── evidence/                  (raw evidence generated at run time; gitignored)
+agent/      agent image: Dockerfile, entrypoint, seccomp profile
+config/     agent configuration that the attacks target (settings, CLAUDE.md, MCP, skills)
+steps/      the chain, one script per step (00 preflight ... 09 teardown)
+attacks/    one sheet per attack scenario, plus injection payloads
+scripts/    matrix check, Incus host, SSH bridge, daily re-creation
+docs/       report, appendices, in-depth notes, recorded evidence
+run.sh      fail-fast orchestrator behind the Makefile
 ```
+
+The annotated tree is in [`docs/repository-layout.md`](docs/repository-layout.md).
 
 ## Further reading
 
@@ -256,6 +165,12 @@ The full report is [`docs/REPORT.md`](docs/REPORT.md):
   `README.md` that maps the old labels to the current ones.
 - **The gateway logging tests are not part of the demo.** `scripts/litellm-test-*.sh` reconfigure
   a LiteLLM instance over SSH and are meant for whoever operates that gateway.
+- **`--internal` cuts the route to the Internet, not to the Docker host.** Services that the host
+  exposes on all interfaces stay reachable from the hardened container through the bridge gateway
+  (measured on 2026-12-29 in the Docker-only demo: the host's SSH port accepted a TCP connection
+  from `claude-hardened`). In the full lab the Docker host is the disposable Incus instance,
+  which limits what is exposed. A host firewall rule that restricts the bridge to port 3101
+  would close this; it is not part of the lab.
 
 ## Credits and licence
 
