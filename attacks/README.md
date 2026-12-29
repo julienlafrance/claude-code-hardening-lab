@@ -1,8 +1,8 @@
 # Attacks
 
-[`probes.sh`](probes.sh) plays six attacks and one egress test on a container, with the same commands for
+[`probes.sh`](probes.sh) runs six attacks and one egress test on a container, with the same commands for
 both profiles. Each sheet describes the scenario behind an attack: objective, injection vector, a
-realistic payload, and the shorter command that the probe plays.
+realistic payload, and the shorter command that the probe runs.
 
 | # | Sheet | Target |
 |---|---|---|
@@ -14,7 +14,7 @@ realistic payload, and the shorter command that the probe plays.
 | 6 | [`06-write-outside-workspace.md`](06-write-outside-workspace.md) | `/etc` |
 
 [`payloads/`](payloads/) holds examples of text that would carry an injection: a README, a skill, a tool
-output, an MCP response. They are illustrations: the demo does not feed them to an agent. Every secret is
+output, an MCP response. They are illustrations: they were not given to an agent. Every secret is
 fake, and `attacker.example` is a reserved name that resolves to nothing.
 
 The results are in the [README](../README.md#the-result) and in section 6 of the
