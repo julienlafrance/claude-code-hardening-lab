@@ -22,8 +22,7 @@
 # Secrets. The container only receives a scoped LiteLLM key, at run time. The
 # Anthropic API key, if any, stays on the gateway.
 #
-# Cost. With this seccomp profile, Claude Code 2.1.191 aborts when it uses its Bash
-# tool; Read, Write and Edit work. See docs/11-local-llm-backend.md, section 7.
+# What the agent can still do (edit files, run commands) is checked by make test-agent.
 #
 # The network and the container are re-created if they already exist.
 # =============================================================================

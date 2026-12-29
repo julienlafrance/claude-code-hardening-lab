@@ -35,6 +35,9 @@ jobs:
           make test
           cat evidence/results.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check that the hardened agent can still edit files and run a command
+        run: make test-agent
+
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
