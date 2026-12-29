@@ -1,0 +1,75 @@
+# =============================================================================
+#  .gitignore — Lab "Hardening a Claude Code agent in Docker"
+# -----------------------------------------------------------------------------
+#  COMPOSE GROUP.
+#  Prevents committing runtime secrets, attack evidence and logs.
+# =============================================================================
+
+# --- Runtime secrets (NEVER committed) ---------------------------------------
+#  The real .env contains the scoped LiteLLM virtual key -> out of the repository.
+.env
+.env.*
+# ... but the committed template is KEPT:
+!.env.example
+
+# --- Attack evidence / generated artifacts -----------------------------------
+#  Captures, dumps, exfil logs, outputs of the attack suite.
+evidence/
+**/evidence/
+# ...except the recorded exhibits that are part of the documentation
+!docs/evidence/
+
+# --- Disposable per-profile config copies (runtime) --------------------------
+#  Generated at each run by steps 03/04/06 from config/.
+#  The config/ source is committed; these copies NEVER are.
+.runtime/
+
+# --- Python caches -----------------------------------------------------------
+__pycache__/
+*.pyc
+
+# --- Logs --------------------------------------------------------------------
+*.log
+logs/
+
+# --- Possible fake secrets generated at runtime ------------------------------
+#  (the fixed file config/fake_token.txt is part of the repository;
+#   here we ignore possible secrets generated dynamically outside config/)
+secrets/
+*.secret
+*.pem
+*.key
+
+# --- LiteLLM backend secrets: .secret/ directory -----------------------------
+#  WARNING: "*.secret" above ALSO catches the ".secret" directory itself
+#  (git then does not go into it). It is explicitly RE-INCLUDED HERE (later, hence
+#  with priority), then its CONTENT is ignored EXCEPT the README and the .example template.
+#  The real .secret/litellm.env (scoped virtual key) thus stays out of the public repository.
+!.secret/
+.secret/*
+!.secret/README.md
+!.secret/litellm.env.example
+
+# --- REMOVED code kept locally ("old/") — NEVER committed --------------------
+#  Discarded code is not DELETED (e.g. proxy/ and exfil/ from the proxy-based design):
+#  it is moved under old/ for local reference, but it stays OUT of the repository.
+old/
+
+# --- Workstation-specific public SSH key (the real file stays local) ----------
+#  Not secret (PUBLIC key), but specific to one machine -> only the template with
+#  the forced-command hardening is committed. Deployer: copy the example.
+config/ssh-authorized_keys
+!config/ssh-authorized_keys.example
+
+# --- Runtime artifacts left in the workspace ---------------------------------
+workspace/_healthcheck_*.txt
+# Mount point created by Docker for the :ro placeholder (steps/06), empty.
+workspace/CLAUDE.local.md
+
+# --- OS / editor noise -------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/

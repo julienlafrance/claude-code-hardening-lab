@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint all shell scripts (warnings are errors)
+        run: make lint
+
+  demo:
+    name: Before/after demo (Docker only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the agent image
+        run: make install
+
+      - name: Run the full fail-fast chain (no Incus, no LiteLLM backend)
+        run: make demo
+
+      - name: Check the before/after matrix
+        run: |
+          make test
+          cat evidence/results.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence
+          path: evidence/
+
+      - name: Teardown
+        if: always()
+        run: SKIP_INCUS=1 KEEP_INCUS=1 ./run.sh down || true

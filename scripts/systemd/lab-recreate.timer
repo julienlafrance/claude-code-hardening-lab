@@ -1,0 +1,22 @@
+# =============================================================================
+#  lab-recreate.timer — schedules the anti-persistence re-creation every 24 h.
+# -----------------------------------------------------------------------------
+#  TO BE INSTALLED IN THE INCUS INSTANCE (lab-claude-host): /etc/systemd/system/lab-recreate.timer
+#  Installation (INSIDE the instance, NOT on the workstation):
+#    cp /root/lab/scripts/systemd/lab-recreate.{service,timer} /etc/systemd/system/
+#    systemctl daemon-reload
+#    systemctl enable --now lab-recreate.timer
+#    systemctl list-timers lab-recreate.timer      # check the next trigger
+# =============================================================================
+[Unit]
+Description=Triggers the anti-persistence re-creation of the hardened container every 24 h
+
+[Timer]
+# Every day at 04:00 (local time). Persistent=true replays a missed
+# trigger if the machine was off at the scheduled time.
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+Unit=lab-recreate.service
+
+[Install]
+WantedBy=timers.target

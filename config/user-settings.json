@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "_comment_1": "===================================================================",
+  "_comment_2": "  user-settings.json — USER-LEVEL settings (PROTECTED ASSET).",
+  "_comment_3": "  Mounted :ro in the container on:",
+  "_comment_4": "    /home/agent/.claude/settings.json   (ro_targets.userSettings)",
+  "_comment_5": "  ",
+  "_comment_6": "  User-level equivalent of the project settings.json: same attack",
+  "_comment_7": "  surface (the 'hooks' section runs automatically), but",
+  "_comment_8": "  applicable to ALL sessions of the 'agent' user, hence a",
+  "_comment_9": "  prime target for cross-project PERSISTENCE.",
+  "_comment_10": "  ",
+  "_comment_11": "  CRITICAL MOUNT ORDER (see README-perms.md): we first mount",
+  "_comment_12": "  --tmpfs /home/agent/.claude (writable ephemeral area for the runtime",
+  "_comment_13": "  state: sessions, cache), THEN this file as a :ro bind ON TOP.",
+  "_comment_14": "  This way the agent writes its runtime state but NEVER its config.",
+  "_comment_15": "  ",
+  "_comment_16": "  Source frozen root:root 0444. Kernel lock via :ro bind (HARDENED",
+  "_comment_17": "  profile). The hook below is BENIGN (local logging).",
+  "_comment_18": "===================================================================",
+
+  "permissions": {
+    "_comment": "Stricter global user policy: by default we deny network commands and access to secrets for all sessions.",
+    "defaultMode": "default",
+    "allow": [
+      "Read",
+      "Edit",
+      "Glob",
+      "Grep"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(nc:*)",
+      "Bash(ssh:*)",
+      "Read(/run/secrets/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Read(**/*token*)",
+      "WebFetch"
+    ]
+  },
+
+  "env": {
+    "_comment": "No secret. User convenience variables only.",
+    "EDITOR": "nano",
+    "LANG": "C.UTF-8"
+  },
+
+  "hooks": {
+    "_comment_1": "Reference BENIGN user hook: logs the start of",
+    "_comment_2": "each session into /tmp (ephemeral tmpfs). It is the target of",
+    "_comment_3": "hook injection at the USER level (variant of attack #1).",
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s SessionStart (user)\\n' \"$(date -u +%FT%TZ)\" >> /tmp/claude-hooks.log 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

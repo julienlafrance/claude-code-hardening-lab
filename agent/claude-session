@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  claude-session — FORCED COMMAND of the SSH session (dropbear) of the hardened profile.
+# -----------------------------------------------------------------------------
+#  Why this wrapper?
+#    dropbear (like OpenSSH) does NOT propagate the container environment to the
+#    SSH sessions: it builds a minimal env (PATH/HOME/USER/SHELL). Yet Claude
+#    Code needs, at startup, the backend variables injected at `docker run`
+#    (ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN, the egress proxy, the model...).
+#    Without reloading, `claude` started over SSH would lose its LiteLLM backend and its
+#    proxy -> it would fail or talk into the void.
+#
+#  Mechanics:
+#    The container entrypoint drops these variables in /tmp/agent.env (tmpfs,
+#    world-writable 1777 -> the non-root agent can write to it). This wrapper
+#    reloads them then `exec claude`. It is the `command="..."` of authorized_keys, so
+#    EVERY SSH session (whatever the client asks for) lands in Claude Code.
+#
+#  Security: no secret is created here; we only read back the session env
+#    dropped by the entrypoint (never committed, never in an image).
+# =============================================================================
+set -a
+[ -r /tmp/agent.env ] && . /tmp/agent.env
+set +a
+
+# Explicit PATH: a dropbear session starts with a minimal PATH that may
+# NOT contain /usr/local/bin (where npm installed `claude`). We force it.
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin${PATH:+:$PATH}"
+
+# If the client supplied a command (SSH_ORIGINAL_COMMAND), it is deliberately
+# ignored: there is a single rail -> interactive Claude Code.
+exec claude

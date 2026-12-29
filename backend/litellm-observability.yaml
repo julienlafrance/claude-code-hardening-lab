@@ -1,0 +1,20 @@
+# =============================================================================
+#  Observability settings of the LiteLLM gateway (backend host, outside ring 2)
+#  To be merged into litellm_config.yaml. Measurements: docs/evidence/litellm-logging/.
+#  Version: LiteLLM v1.89.7 (v1.89.4 vulnerable to CVE-2026-84377).
+# =============================================================================
+
+litellm_settings:
+  # ACTIVE on the backend host since 2026-09-23. Without this setting, a client (hence a
+  # compromised agent) erases its request from the logs by adding "no-log": true to the body:
+  # request served (HTTP 200) and NO row in the database (measured). With it: the row stays.
+  global_disable_no_log_param: true
+
+general_settings:
+  # OPTIONAL, NOT ACTIVE on the backend host. Keeps the body of the requests (field
+  # proxy_server_request of the spend logs). Measured: it works, but each string
+  # is truncated to 2048 characters (35% start + 65% end) -> a marker in the middle
+  # of a long text is lost. Raise it with the env variable MAX_STRING_LENGTH_PROMPT_IN_DB.
+  # Caution: captures ALL the traffic of the gateway (here Open WebUI as well) -> retention
+  # and access to the LiteLLM console must be regulated.
+  # store_prompts_in_spend_logs: true
