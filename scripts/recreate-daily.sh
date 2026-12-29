@@ -1,39 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# scripts/recreate-daily.sh — PERIODIC re-creation of the hardened container.
+# scripts/recreate-daily.sh — destroys and re-creates the hardened container.
+# Runs inside the Incus instance; scripts/systemd/ schedules it every 24 h.
 # -----------------------------------------------------------------------------
-# TO BE RUN IN THE INCUS INSTANCE (lab-claude-host), NOT from the workstation. Only uses
-# `docker` + `bash` (the Docker daemon lives INSIDE the instance). NO host-side
-# command: the scheduling (cron/systemd) is also installed INSIDE the instance.
+# What disappears: the processes and everything in the tmpfs (/tmp, /run and the
+# session state in ~/.claude). The configuration is mounted again from a new copy.
+# What survives: /workspace, a directory of the host, with any file left in it.
 #
-# RATIONALE — ANTI-PERSISTENCE (threat model, "persistence" category).
-#   Even if an attacker obtained a foothold INSIDE the hardened container (despite the
-#   hardening), the re-creation makes them lose EVERYTHING:
-#     - the root (--read-only + overlay) is ephemeral -> no dropped binary
-#       survives;
-#     - the tmpfs (/tmp, /run, /home/agent/.claude = runtime state of the agent:
-#       sessions, cache) are RE-CREATED empty -> no state persistence;
-#     - the config is re-mounted :ro from a FRESH re-frozen copy (step 03);
-#     - the process (and any in-memory implant) is killed.
-#   NO key minting: the scoped virtual key stays STATIC (design
-#   decision: the assignment asks for runtime scoping + no secret in the
-#   container, NOT a rotation; see docs/10). This script touches no secret.
-#
-# SSH BRIDGE UNCHANGED: the hardened container is re-created with a FIXED IP (172.31.7.2, see
-#   step 06). The Incus proxy device that composes the SSH chain the workstation -> incus ->
-#   docker:2222 points to this stable IP -> it stays valid WITHOUT being set up again. The
-#   re-creation therefore never needs the host.
-#
-# BUILT-IN EVIDENCE: before destruction a marker is planted in the runtime state
-#   (tmpfs /home/agent/.claude); after re-creation we check that it is GONE.
-#   -> direct, logged demonstration that persistence is wiped.
-#
-# SCHEDULING (24 h), INSIDE THE INSTANCE:
-#   cron :   0 4 * * *  /root/lab/scripts/recreate-daily.sh >> /root/lab/evidence/recreate.log 2>&1
-#   systemd: cp /root/lab/scripts/systemd/lab-recreate.{service,timer} /etc/systemd/system/ &&
-#            systemctl enable --now lab-recreate.timer   (see scripts/systemd/).
-#
-# Idempotent. Variables: NAME (hardened container), LAB_ROOT (root of the lab).
+# A marker is written in ~/.claude before, and must be gone after.
+# The address of the container is fixed, so the SSH bridge does not need to be redone.
 # =============================================================================
 set -euo pipefail
 
@@ -43,14 +18,14 @@ PROBE="/home/agent/.claude/PERSIST_PROBE"        # marker in the runtime area (t
 LOG="$LAB_ROOT/evidence/recreate.log"
 mkdir -p "$LAB_ROOT/evidence"
 
-command -v docker >/dev/null 2>&1 || { echo "docker not found — this script runs INSIDE the Incus instance."; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "docker not found — this script runs inside the Incus instance."; exit 1; }
 
 ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
 log() { local m; m="$(ts) [recreate] $*"; printf '%s\n' "$m"; printf '%s\n' "$m" >>"$LOG" 2>/dev/null || true; }
 
 log "=== Anti-persistence re-creation of '$NAME' (in the Incus instance) ==="
 
-# --- 0) EVIDENCE (before): plant a marker in the runtime state (tmpfs) ---------
+# Marker
 MARK="foothold-$(ts)"
 if grep -qx "$NAME" < <(docker ps --format '{{.Names}}'); then
   if docker exec "$NAME" sh -c "printf '%s\n' '$MARK' > '$PROBE'" >/dev/null 2>&1; then
@@ -62,12 +37,11 @@ else
   log "hardened container not started: OFFLINE re-creation (no marker to plant)."
 fi
 
-# --- 1) DESTRUCTION: the possible foothold + all the ephemeral state disappear --
+# Destruction
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-log "container $NAME destroyed (ephemeral root + tmpfs + process eliminated)."
+log "container $NAME destroyed."
 
-# --- 2) FRESH CONFIG (double lock, step 03) then RESTART (step 06) -------------
-#     Step 06 re-creates the hardened container at the FIXED IP 172.31.7.2 -> SSH bridge unchanged.
+# New configuration copy, then restart
 if bash "$LAB_ROOT/steps/03-config-perms.sh" hardened >/dev/null 2>&1; then
   log "hardened config regenerated and re-frozen (fresh copy root:root 0444/0555; BARE untouched)."
 else
@@ -79,7 +53,7 @@ else
   log "FAILURE: step 06 (run-hardened) did not restart the container."; exit 1
 fi
 
-# --- 3) EVIDENCE (after): the marker must be GONE ------------------------------
+# Check
 if docker exec "$NAME" sh -c "test -e '$PROBE'" >/dev/null 2>&1; then
   log "!! anti-persistence FAILURE: $PROBE STILL PRESENT after re-creation."
   exit 2

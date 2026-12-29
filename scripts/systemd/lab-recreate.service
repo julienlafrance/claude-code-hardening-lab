@@ -1,12 +1,4 @@
-# =============================================================================
-#  lab-recreate.service — anti-persistence re-creation of the hardened container.
-# -----------------------------------------------------------------------------
-#  TO BE INSTALLED IN THE INCUS INSTANCE (lab-claude-host), NOT on the workstation:
-#      /etc/systemd/system/lab-recreate.service
-#  Triggered by lab-recreate.timer (24 h). Drives the LOCAL Docker daemon of
-#  the instance (docker) -> User=root. The ExecStart path is that of the lab INSIDE
-#  the instance (/root/lab); adapt it if the repository is elsewhere in the instance.
-# =============================================================================
+# Install in the Incus instance, in /etc/systemd/system/. The paths assume the lab in /root/lab.
 [Unit]
 Description=Lab - anti-persistence re-creation of the hardened Claude Code container
 Wants=network-online.target
@@ -16,6 +8,4 @@ After=network-online.target docker.service
 Type=oneshot
 User=root
 ExecStart=/root/lab/scripts/recreate-daily.sh
-# Guard duration: the re-creation (destroy + config + run) stays short; it is
-# bounded anyway to avoid a silent hang.
 TimeoutStartSec=300

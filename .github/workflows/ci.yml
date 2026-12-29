@@ -44,4 +44,4 @@ jobs:
 
       - name: Teardown
         if: always()
-        run: SKIP_INCUS=1 KEEP_INCUS=1 ./run.sh down || true
+        run: make clean

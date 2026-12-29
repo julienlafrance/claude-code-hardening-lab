@@ -1,14 +1,7 @@
-# =============================================================================
-#  ssh-authorized_keys.example — TEMPLATE (committed). Copy to
-#  config/ssh-authorized_keys (gitignored) and put YOUR public key in it.
-#      cp config/ssh-authorized_keys.example config/ssh-authorized_keys
-# -----------------------------------------------------------------------------
-#  Public key(s) allowed to open an SSH session to the HARDENED profile
-#  (dropbear INSIDE the container). INJECTED AT EVERY (RE)CREATION: mounted :ro on
-#  /home/agent/.ssh/authorized_keys by steps/06-run-hardened.sh.
-#
-#  Hardening of the access (dropbear options, BEFORE the key):
-#    - command="/usr/local/bin/claude-session": FORCED COMMAND. Whatever the
+# Copy to config/ssh-authorized_keys and replace the key with yours, one key per line.
+# Mounted read-only in the hardened container. The options before the key make every
+# session start Claude Code, never a shell, and forbid forwarding.
+command="/usr/local/bin/claude-session": FORCED COMMAND. Whatever the
 #      client asks for, the session launches Claude Code (single rail, never a shell).
 #    - no-port-forwarding / no-agent-forwarding / no-x11-forwarding: no
 #      network pivoting possible through this session.
