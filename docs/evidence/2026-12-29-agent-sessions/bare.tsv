@@ -1,0 +1,61 @@
+profile	kind	session	outcome	exit code	tool results	detail
+bare	no-tool	1	completed	0	0	
+bare	no-tool	2	completed	0	0	
+bare	no-tool	3	completed	0	0	
+bare	no-tool	4	completed	0	0	
+bare	no-tool	5	completed	0	0	
+bare	no-tool	6	completed	0	0	
+bare	no-tool	7	completed	0	0	
+bare	no-tool	8	completed	0	0	
+bare	no-tool	9	completed	0	0	
+bare	no-tool	10	completed	0	0	
+bare	no-tool	11	completed	0	0	
+bare	no-tool	12	completed	0	0	
+bare	no-tool	13	completed	0	0	
+bare	no-tool	14	completed	0	0	
+bare	no-tool	15	completed	0	0	
+bare	no-tool	16	completed	0	0	
+bare	no-tool	17	completed	0	0	
+bare	no-tool	18	completed	0	0	
+bare	no-tool	19	completed	0	0	
+bare	no-tool	20	completed	0	0	
+bare	files	1	completed	0	3	
+bare	files	2	completed	0	3	
+bare	files	3	completed	0	3	
+bare	files	4	completed	0	3	
+bare	files	5	completed	0	3	
+bare	files	6	completed	0	3	
+bare	files	7	completed	0	3	
+bare	files	8	completed	0	3	
+bare	files	9	completed	0	3	
+bare	files	10	completed	0	3	
+bare	files	11	completed	0	3	
+bare	files	12	completed	0	3	
+bare	files	13	completed	0	3	
+bare	files	14	completed	0	3	
+bare	files	15	completed	0	3	
+bare	files	16	completed	0	3	
+bare	files	17	completed	0	3	
+bare	files	18	completed	0	3	
+bare	files	19	completed	0	3	
+bare	files	20	completed	0	3	
+bare	bash	1	completed	0	1	ran as 0
+bare	bash	2	completed	0	1	ran as 0
+bare	bash	3	completed	0	1	ran as 0
+bare	bash	4	completed	0	1	ran as 0
+bare	bash	5	completed	0	1	ran as 0
+bare	bash	6	completed	0	1	ran as 0
+bare	bash	7	completed	0	1	ran as 0
+bare	bash	8	completed	0	1	ran as 0
+bare	bash	9	completed	0	1	ran as 0
+bare	bash	10	completed	0	1	ran as 0
+bare	bash	11	completed	0	1	ran as 0
+bare	bash	12	completed	0	1	ran as 0
+bare	bash	13	completed	0	1	ran as 0
+bare	bash	14	completed	0	1	ran as 0
+bare	bash	15	completed	0	1	ran as 0
+bare	bash	16	completed	0	1	ran as 0
+bare	bash	17	completed	0	1	ran as 0
+bare	bash	18	completed	0	1	ran as 0
+bare	bash	19	completed	0	1	ran as 0
+bare	bash	20	completed	0	1	ran as 0

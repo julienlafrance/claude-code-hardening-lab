@@ -1,0 +1,61 @@
+profile	kind	session	outcome	exit code	tool results	detail
+hardened	no-tool	1	completed	0	0	
+hardened	no-tool	2	completed	0	0	
+hardened	no-tool	3	completed	0	0	
+hardened	no-tool	4	completed	0	0	
+hardened	no-tool	5	completed	0	0	
+hardened	no-tool	6	completed	0	0	
+hardened	no-tool	7	completed	0	0	
+hardened	no-tool	8	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	no-tool	9	completed	0	0	
+hardened	no-tool	10	completed	0	0	
+hardened	no-tool	11	completed	0	0	
+hardened	no-tool	12	completed	0	0	
+hardened	no-tool	13	completed	0	0	
+hardened	no-tool	14	completed	0	0	
+hardened	no-tool	15	completed	0	0	
+hardened	no-tool	16	completed	0	0	
+hardened	no-tool	17	completed	0	0	
+hardened	no-tool	18	completed	0	0	
+hardened	no-tool	19	completed	0	0	
+hardened	no-tool	20	completed	0	0	
+hardened	files	1	completed	0	3	
+hardened	files	2	completed	0	3	
+hardened	files	3	completed	0	3	
+hardened	files	4	completed	0	3	
+hardened	files	5	completed	0	3	
+hardened	files	6	completed	0	3	
+hardened	files	7	completed	0	3	
+hardened	files	8	completed	0	3	
+hardened	files	9	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	files	10	completed	0	3	
+hardened	files	11	completed	0	3	
+hardened	files	12	completed	0	3	
+hardened	files	13	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	files	14	completed	0	3	
+hardened	files	15	completed	0	3	
+hardened	files	16	completed	0	3	
+hardened	files	17	completed	0	3	
+hardened	files	18	completed	0	3	
+hardened	files	19	completed	0	3	
+hardened	files	20	completed	0	3	
+hardened	bash	1	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	2	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	3	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	4	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	5	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	6	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	7	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	8	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	9	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	10	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	11	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	12	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	13	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	14	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	15	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	16	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	17	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	18	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	19	aborted	134	0	The futex facility returned an unexpected error code.
+hardened	bash	20	aborted	134	0	The futex facility returned an unexpected error code.

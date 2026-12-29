@@ -1,0 +1,25 @@
+# How Claude Code sessions end, 2026-12-29
+
+One line per session: container, kind of session, outcome, exit code, number of tool results, and the first
+line that Claude Code printed outside its JSON output, or the proof that the command ran. Debian 12,
+kernel 6.1, Docker 20.10.24, 8 vCPU, Claude Code 2.1.191, no model.
+
+| File | Container |
+|---|---|
+| [`hardened.tsv`](hardened.tsv) | hardened, seccomp profile of the repository |
+| [`hardened-restart-syscall-allowed.tsv`](hardened-restart-syscall-allowed.tsv) | hardened, `restart_syscall` added to the allowlist |
+| [`bare.tsv`](bare.tsv) | bare |
+
+To measure again, two to five minutes per file:
+
+```bash
+make demo
+tests/agent/measure.sh hardened 20        # writes evidence/agent-sessions-hardened.tsv
+tests/agent/measure.sh bare 20
+
+# the same with restart_syscall allowed (overwrites agent-sessions-hardened.tsv)
+docker run --rm -i --entrypoint jq claude-hardened:latest \
+  '.syscalls[0].names += ["restart_syscall"]' < agent/seccomp-claude.json > /tmp/allow-restart.json
+SECCOMP_PROFILE=/tmp/allow-restart.json ./run.sh 06
+tests/agent/measure.sh hardened 20
+```
