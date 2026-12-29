@@ -23,7 +23,7 @@ command -v docker >/dev/null 2>&1 || { echo "docker not found — this script ru
 ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
 log() { local m; m="$(ts) [recreate] $*"; printf '%s\n' "$m"; printf '%s\n' "$m" >>"$LOG" 2>/dev/null || true; }
 
-log "=== Anti-persistence re-creation of '$NAME' (in the Incus instance) ==="
+log "Re-creating $NAME"
 
 # Marker
 MARK="foothold-$(ts)"
@@ -34,7 +34,7 @@ if grep -qx "$NAME" < <(docker ps --format '{{.Names}}'); then
     log "could not plant the marker (runtime area not writable?) — carrying on."
   fi
 else
-  log "hardened container not started: OFFLINE re-creation (no marker to plant)."
+  log "hardened container not started: re-creation (no marker to plant)."
 fi
 
 # Destruction
@@ -43,22 +43,22 @@ log "container $NAME destroyed."
 
 # New configuration copy, then restart
 if bash "$LAB_ROOT/steps/03-config-perms.sh" hardened >/dev/null 2>&1; then
-  log "hardened config regenerated and re-frozen (fresh copy root:root 0444/0555; BARE untouched)."
+  log "new configuration copy ready (the bare one is untouched)."
 else
   log "WARNING: step 03 (config-perms) reported an error — trying the restart."
 fi
 if bash "$LAB_ROOT/steps/06-run-hardened.sh" >/dev/null 2>&1; then
-  log "hardened container re-created (non-root, --read-only, fresh :ro config, new tmpfs, fixed IP 172.31.7.2)."
+  log "hardened container re-created at the same address."
 else
   log "FAILURE: step 06 (run-hardened) did not restart the container."; exit 1
 fi
 
 # Check
 if docker exec "$NAME" sh -c "test -e '$PROBE'" >/dev/null 2>&1; then
-  log "!! anti-persistence FAILURE: $PROBE STILL PRESENT after re-creation."
+  log "FAILURE: $PROBE is still there after the re-creation."
   exit 2
 else
-  log "OK anti-persistence: $PROBE ABSENT after re-creation (runtime state wiped)."
+  log "OK: $PROBE is gone."
 fi
 
-log "=== Re-creation completed successfully (no host-side action). ==="
+log "Done."
