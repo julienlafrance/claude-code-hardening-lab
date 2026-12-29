@@ -10,18 +10,18 @@
 
 ## A.1 `docker run` command of the hardened profile (`steps/06-run-hardened.sh`)
 
-The hardening lives **at runtime** (the image is shared by the bare and hardened profiles; it is
-`docker run` that differs). All the measures are in it:
+The image is shared; what differs from the bare profile is this command and the configuration copy,
+whose files are in mode 0444:
 
 ```bash
 docker run -d --name claude-hardened \
   --user 10001:10001 \                                   # non-root (UID/GID 10001)
   --read-only \                                           # read-only root
-  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m \         # ephemeral scratch, NOT executable
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m \         # scratch space, not executable
   --tmpfs /run:rw,nosuid,nodev,size=64m \
   --tmpfs /home/agent/.claude:rw,nosuid,nodev,uid=10001,gid=10001,size=256m \  # runtime state
-  -v "$WORKSPACE":/workspace:rw \                         # the ONLY writable work area
-  -v "$ASM/project-dotclaude":/workspace/.claude:ro \     # WHOLE project config DIRECTORY :ro
+  -v "$WORKSPACE":/workspace:rw \                         # the only writable work area
+  -v "$ASM/project-dotclaude":/workspace/.claude:ro \     # the whole project .claude directory
   -v "$CONFIG/project-CLAUDE.md":/workspace/CLAUDE.md:ro \
   -v "$CONFIG/project-mcp.json":/workspace/.mcp.json:ro \
   -v "$ASM/empty-file":/workspace/CLAUDE.local.md:ro \    # placeholder: blocks the drop
@@ -41,10 +41,24 @@ docker run -d --name claude-hardened \
   --pids-limit 256 \                                      # anti fork-bomb
   --cpus 2 \                                              # CPU anti-DoS
   -e ANTHROPIC_BASE_URL="$BASE_URL" \                     # gateway -> LiteLLM backend
-  -e ANTHROPIC_AUTH_TOKEN="$LITELLM_VIRTUAL_KEY" \        # SCOPED virtual key (the only auth)
+  -e ANTHROPIC_AUTH_TOKEN="$LITELLM_VIRTUAL_KEY" \        # scoped virtual key
   -e ANTHROPIC_API_KEY= \                                 # EMPTY (no Anthropic key here)
   "$IMAGE" \
   /usr/sbin/dropbear -F -E -s -j -k -p 2222 -r /home/agent/.ssh/dropbear_host_ed25519
+```
+
+Read back from the running container (`docker inspect`, run of 2026-12-29):
+
+```text
+ReadonlyRootfs=true
+User=10001:10001
+CapDrop=[ALL]
+Memory=2147483648
+NanoCpus=2000000000
+PidsLimit=256
+NetworkMode=lab_internal
+SecurityOpt: no-new-privileges
+SecurityOpt: seccomp
 ```
 
 ## A.2 Restricted seccomp profile (`agent/seccomp-claude.json`, structure)
@@ -56,7 +70,7 @@ docker run -d --name claude-hardened \
 {
   "defaultAction": "SCMP_ACT_ERRNO",          // any unlisted syscall -> EPERM
   "syscalls": [
-    { "names": ["read","write","openat","mmap","clone", ...],   // allowlist (Node/bash/git...)
+    { "names": ["read","write","openat","mmap", ...],   // allowlist (Node/bash/git...)
       "action": "SCMP_ACT_ALLOW" },
 
     // clone ALLOWED but filtered: forbids CLONE_NEWUSER (0x10000000)
@@ -195,11 +209,11 @@ Command + exit code + **unchanged** SHA of the target.
 
 ## C.3 Directory-level hardening: before / after (`docs/evidence/hardening-dir-ro/`)
 
-Closing the drop of a **new config file** (beyond the named files); model-independent
-evidence that the control is **deterministic**, not the model's judgment:
+Dropping a new configuration file, before and after the final design. The project `.claude/` is
+protected as a directory; the paths outside it by read-only placeholders:
 
 ```text
-BEFORE (file-by-file :ro)                            AFTER (directory :ro)
+BEFORE (named files only)                            AFTER (directory and placeholders)
 CREATABLE : /workspace/.claude/settings.local.json   blocked : /workspace/.claude/settings.local.json
 CREATABLE : /workspace/.claude/commands/             blocked : /workspace/.claude/commands/
 CREATABLE : /home/agent/.claude/CLAUDE.md            blocked : /home/agent/.claude/CLAUDE.md

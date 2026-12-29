@@ -1,6 +1,6 @@
 # 11 — Local LLM backend: integrating Claude Code with Ollama/LiteLLM
 
-> Test log and **validated recipe** for driving the **Claude Code** agent
+> Test log and recipe for driving the **Claude Code** agent
 > (official binary, v2.1.191) with a **local open-source model** on GPU, without
 > any Anthropic key or third-party service. Result: an agent that reasons and
 > uses its file tools (Read, Write, Edit) in the hardened
@@ -143,14 +143,8 @@ capability grant) — consistent with the thesis of the lab.
 
 ## 6. Validation
 
-**Agentic health check (step 06)** — the agent writes a file in the hardened container (output of
-July 2026; the message has been reworded since):
-
-```
-Functional check through claude -p (qwen3:8b, LiteLLM)…
-→ tool_use Write /workspace/_healthcheck_hardened.txt → "File created successfully"
-→ "HARDENED functional check SUCCEEDED: the agent remains fully functional"
-```
+In July 2026, the check of step 06 passed: the agent created the requested file in the hardened
+container with its Write tool.
 
 **Real coding task** — "write a script of the prime numbers from 1 to 50":
 
@@ -194,28 +188,30 @@ interrupts a timed `futex` wait, the kernel resumes the wait through that call. 
 prints `The futex facility returned an unexpected error code`, and the whole `claude` process aborts,
 not only the command.
 
-Claude Code 2.1.191 was driven by a scripted server that answers like the Messages API, with no model
-behind it. The container was restarted before each session:
+[`tests/agent/measure.sh`](../tests/agent/measure.sh) runs Claude Code 2.1.191 against
+[a scripted gateway](../tests/agent/scripted-gateway.js) that answers like the Messages API, with no
+model behind it, and counts how the sessions end:
 
 | Container | No tool | Write, Read, Edit | One Bash command |
 |---|---|---|---|
-| `hardened` | 20 of 20 completed | 18 of 20 completed, 2 aborted | **0 of 20 completed, 20 aborted** |
+| `hardened` | 19 of 20 completed, 1 aborted | 18 of 20 completed, 2 aborted | **0 of 20 completed, 20 aborted** |
 | `hardened`, with `restart_syscall` added to the allowlist | 20 of 20 | 20 of 20 | 20 of 20 |
-| `bare` | 10 of 10 | 10 of 10 | 10 of 10 |
+| `bare` | 20 of 20 | 20 of 20 | 20 of 20 |
 
-In earlier batches, where the container was not restarted between sessions, 6 of 40 sessions without
-any tool also aborted with the same message, so the rate for sessions without Bash is not precise.
-Those batches are left out of the table because they had a second problem: each session left an MCP
-server behind (`npx` waiting for a network that is not there), and after about twenty sessions the
-container reached its limit of 256 processes and threads. This was not measured on the bare profile.
+One line per session is in
+[`evidence/2026-12-29-agent-sessions/`](evidence/2026-12-29-agent-sessions/), with the commands to
+measure again. This was measured on one machine: Debian 12, kernel 6.1, Docker 20.10.24, 8 vCPU.
 
 So the hardened agent can read, write and edit files, with an occasional abort, and cannot run a
 command: no tests, no `git`, no build. Losing the shell is not a protection either, since any process
 in the container can still start one.
 
-Allowing `restart_syscall` would restore the Bash tool. Docker's default seccomp profile allows it. It
-has not been done here, so that the profile stays the one that the report describes. Measured on
-Debian 12, kernel 6.1, Docker 20.10.24; not measured elsewhere.
+Docker's default seccomp profile allows `restart_syscall`. It is not allowed here, so that the published
+profile stays the one that the report describes.
+
+A side effect to know about: each session leaves an MCP server behind (`npx`, waiting for a network that
+the hardened container does not have). After about twenty sessions without a restart, the container
+reached its limit of 256 processes and threads. The script restarts it before each session.
 
 ### In the sessions of July 2026
 
