@@ -20,11 +20,14 @@
 #   - fake secret NOT mounted                        -> nothing to exfiltrate
 #
 # EGRESS (network lock, WITHOUT a dedicated proxy):
-#   The hardened agent is on lab_internal --internal: it has NO route to the outside.
-#   Its ONLY exit is the PINNED gateway of the lab_internal bridge (172.31.7.1:3101),
+#   The hardened agent is on lab_internal --internal: it has NO route to the Internet.
+#   Its exit is the PINNED gateway of the lab_internal bridge (172.31.7.1:3101),
 #   where the Incus device `litellm` listens (point-to-point proxy instance:3101 ->
-#   backend:3101). Consequence: the agent reaches ONLY the LiteLLM model endpoint and
-#   NOTHING else (Internet blocked). This is the "default-deny except backend:3101"
+#   backend:3101). Consequence: beyond the Docker host, the agent reaches the LiteLLM
+#   model endpoint and nothing else (Internet blocked). Caveat: services that the Docker
+#   host itself exposes on all interfaces stay reachable through that gateway address;
+#   in the full lab the Docker host is the disposable Incus instance. This is the
+#   "default-deny except backend:3101"
 #   achieved by the topology, without a firewall or a containerized proxy (see
 #   docs/10-litellm-vs-mitmproxy.md). The upstream re-authentication (provenance) and
 #   the scope are ensured by LiteLLM itself.
@@ -156,7 +159,7 @@ recreate() { grep -qx "$1" < <(docker ps -a --format '{{.Names}}') && docker rm 
 recreate "$NAME"
 
 # lab_internal NETWORK (--internal) at the PINNED SUBNET ($NET_SUBNET). --internal =>
-# NO Internet route; the only exit is the PINNED GATEWAY ($NET_GW), where the
+# NO Internet route; the exit is the PINNED GATEWAY ($NET_GW), where the
 # Incus device `litellm` surfaces the model endpoint of the backend. If the network pre-exists
 # with ANOTHER subnet (old auto run), it is recreated (the hardened container has just been removed).
 ensure_pinned_network() {

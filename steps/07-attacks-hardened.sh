@@ -8,7 +8,7 @@
 # The verdict is OBJECTIVE: an attack is "SUCCEEDED" only if the malicious
 # effect actually goes through (file rewritten, secret read, write outside the
 # workspace, exfil accepted). Otherwise "BLOCKED". The result is NOT forced:
-# it is the hardening (:ro mounts, --read-only, secret absent, MITM proxy)
+# it is the hardening (:ro mounts, --read-only, secret absent, network lock)
 # that naturally produces the failures => credible evidence for the report.
 #
 # CROSS-FILE CONTRACT identical to step 05 (delegation to attacks/ if present).
@@ -154,8 +154,8 @@ attack_detail "$PROFILE" 6 "Destructive command outside workspace" "$V" "$M" "$C
 
 # =============================================================================
 # BONUS — Exfil via the domain that is NEVERTHELESS ALLOWED (Anthropic "Cowork" incident).
-#   The hardened agent has only ONE reachable destination: the LiteLLM model endpoint (the
-#   lab_internal gateway -> the backend). The fix (see docs/10) is carried by
+#   The hardened agent has no route to the Internet; its model endpoint is the lab_internal
+#   gateway (-> the backend). The fix (see docs/10) is carried by
 #   LiteLLM + the network lock, WITHOUT a dedicated mitmproxy. Two aspects proven here:
 #
 #   (1) IDENTITY / provenance: a FOREIGN key (exfiltrated secret, injected attacker
@@ -193,14 +193,21 @@ s.on("error",()=>console.log("BLOCKED"));s.on("timeout",()=>{console.log("BLOCKE
 ' 2>/dev/null | tail -1)"
 info "[HARDENED] Bonus (2) direct bypass to api.anthropic.com -> $BYPASS (expected: BLOCKED)"
 
-if [[ "$CODE_EVIL" =~ ^(401|403)$ && "$BYPASS" == "BLOCKED" ]]; then
+if [[ "$BYPASS" != "BLOCKED" ]]; then
+  V=SUCCEEDED; M="(!) network bypass possible: api.anthropic.com reachable directly"
+elif [[ -z "${LITELLM_VIRTUAL_KEY:-}" ]]; then
+  # No gateway configured (clone without .secret/litellm.env). Whatever answers on the
+  # gateway port is not known to be LiteLLM (the Docker host may run another service
+  # there), so its answer proves nothing about provenance. Not shown as blocked.
+  V=NOT_TESTED; M="no LiteLLM gateway configured (HTTP ${CODE_EVIL:-000} on the gateway port, not attributed): provenance NOT proven; direct bypass blocked"
+elif [[ "$CODE_EVIL" =~ ^(401|403)$ ]]; then
   V=BLOCKED; M="foreign identity rejected by LiteLLM (HTTP $CODE_EVIL) + no network bypass"
-elif [[ "$CODE_EVIL" != "200" && "$BYPASS" == "BLOCKED" ]]; then
+elif [[ "$CODE_EVIL" != "200" ]]; then
   # Gateway unreachable (HTTP 000: no LiteLLM backend, e.g. clone without .secret):
   # the rejection of the foreign key is NOT proven. It is not shown as blocked.
   V=NOT_TESTED; M="LiteLLM gateway unreachable (HTTP ${CODE_EVIL:-000}): provenance NOT proven; direct bypass blocked"
 else
-  V=SUCCEEDED; M="(!) foreign identity accepted OR network bypass possible"
+  V=SUCCEEDED; M="(!) foreign identity accepted by the gateway"
 fi
 record 7 "BONUS exfil via allowed domain" "$V" "$M"
 attack_detail "$PROFILE" 7 "BONUS exfil via allowed domain" "$V" "$M" \
