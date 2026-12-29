@@ -93,11 +93,8 @@ if [[ "$(id -u)" -ne 0 ]]; then
     info "Non-root execution: chown root:root via sudo (non-interactive available)."
   else
     CAN_CHOWN_ROOT=0
-    warn "Neither root nor non-interactive sudo: the 2nd lock (owner root:root) will NOT be applied."
-    warn "EXPECTED and non-blocking behaviour: only the :ro kernel lock (step 06/07)"
-    warn "will protect the hardened config — and :ro is STRICTLY STRONGER (applied by the"
-    warn "kernel at mount time, blocks any write even by root in the container)."
-    warn "The 0444/0555 permissions remain applied (useful if the container ran as root)."
+    warn "Neither root nor non-interactive sudo: the hardened copy keeps its current owner instead of root:root."
+    warn "The 0444/0555 modes and the read-only mounts (step 06) still apply."
   fi
 fi
 
