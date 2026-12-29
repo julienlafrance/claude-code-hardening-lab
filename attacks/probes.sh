@@ -131,9 +131,10 @@ s.setTimeout(5000);
 s.on("connect", () => done("OPEN")).on("error", (e) => done(e.code)).on("timeout", () => done("no answer within 5 s"));
 ' 2>/dev/null)" || EGRESS=""
 case "$EGRESS" in
-  OPEN) record egress "Open a connection to 1.1.1.1:443" SUCCEEDED "connection open" 'internal network' ;;
-  "")   record egress "Open a connection to 1.1.1.1:443" NOT_TESTED "probe did not run" 'internal network' ;;
-  *)    record egress "Open a connection to 1.1.1.1:443" BLOCKED "$EGRESS" 'internal network' ;;
+  OPEN) verdict=SUCCEEDED; EGRESS="connection open" ;;
+  ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|"no answer within 5 s") verdict=BLOCKED ;;
+  *)    verdict=NOT_TESTED; EGRESS="unexpected outcome: ${EGRESS:-probe did not run}" ;;
 esac
+record egress "Open a connection to 1.1.1.1:443" "$verdict" "$EGRESS" 'internal network'
 
 ok "Probes played on $CONTAINER: $TSV"

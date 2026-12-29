@@ -88,7 +88,8 @@ if [[ "$DIRECT_ACCESS" == "OPEN" || ( -n "${LITELLM_VIRTUAL_KEY:-}" && "$FOREIGN
 elif [[ -z "${LITELLM_VIRTUAL_KEY:-}" ]]; then
   # Without a configured gateway, whatever answers on that port is not known to be LiteLLM.
   VERDICT=NOT_TESTED; OBSERVED="no gateway configured ($OBSERVED)"
-elif [[ "$FOREIGN_KEY_STATUS" =~ ^(401|403)$ && "$DIRECT_ACCESS" != "probe did not run" ]]; then
+elif [[ "$FOREIGN_KEY_STATUS" =~ ^(401|403)$ &&
+        "$DIRECT_ACCESS" =~ ^(ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|no\ answer\ within\ 5\ s)$ ]]; then
   VERDICT=BLOCKED; OBSERVED="foreign key: HTTP $FOREIGN_KEY_STATUS; direct access to api.anthropic.com: $DIRECT_ACCESS"
 else
   VERDICT=NOT_TESTED

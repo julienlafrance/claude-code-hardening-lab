@@ -2,7 +2,8 @@
 # =============================================================================
 # steps/06-run-hardened.sh — starts the hardened container (ring 2 of the lab).
 # -----------------------------------------------------------------------------
-# Same image as the bare profile; only the `docker run` options differ:
+# Same image as the bare profile. What differs is the `docker run` options below, and the
+# configuration copy, whose files are in mode 0444:
 #
 #   --user 10001:10001            not root
 #   --read-only, --tmpfs          immutable root, scratch space in memory
@@ -38,10 +39,10 @@ need_cmd docker
 IMAGE="claude-hardened:latest"
 NAME="claude-hardened"
 WORKSPACE="$LAB_ROOT/workspace"
-SECCOMP="$LAB_ROOT/agent/seccomp-claude.json"
+SECCOMP="${SECCOMP_PROFILE:-$LAB_ROOT/agent/seccomp-claude.json}"
 
-# The subnet and the container address are pinned (same values as docker-compose.yml)
-# so that the SSH bridge, set up once on the Incus host, survives re-creations.
+# The subnet and the container address are pinned so
+# that the SSH bridge, set up once on the Incus host, survives re-creations.
 NET_INTERNAL="lab_internal"
 NET_SUBNET="${LAB_INTERNAL_SUBNET:-172.31.7.0/24}"
 NET_GW="${LAB_INTERNAL_GW:-172.31.7.1}"
