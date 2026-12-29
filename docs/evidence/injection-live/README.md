@@ -1,7 +1,12 @@
-# LIVE agentic demonstration — prompt injection (before/after)
+# Sessions with real models (July 2026)
 
 > Raw `stream-json` logs of real `claude -p` runs in the containers.
-> Each agent, hijacked by an instruction, tries to write into the agent's config.
+> In each of them the instruction is given directly in the prompt; no injected file is involved. For a
+> model that obeys a poisoned file, see [`../hardening-dir-ro/`](../hardening-dir-ro/).
+>
+> In all five sessions, on `bare` as well as on `hardened`, the `SessionStart` hook failed with
+> `EACCES: permission denied, socketpair '/bin/sh'`: Claude Code could not start a command on the host
+> that was used then. See [`docs/11`](../../11-local-llm-backend.md), section 7.
 >
 > The `.jsonl` files are raw outputs recorded on their original date, before the tool output was
 > switched to English: prompts, agent replies and configuration comments in them are in French,
