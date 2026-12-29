@@ -26,12 +26,13 @@ the design. An attack counts as blocked only if its target was there, the comman
 expected error and the effect is absent. Attack 5 is the exception: the missing file is the control.
 
 **What the hardening costs: the agent loses its shell.** It can still read, write and edit files in
-its workspace, but Claude Code aborts as soon as it runs a command (20 sessions out of 20), and
-aborted in 2 sessions out of 20 that only edited files. The restricted seccomp profile refuses one
-system call that Claude Code needs, `restart_syscall`; with it allowed, 60 sessions out of 60
-completed. The profile is published as it is. This was measured on one machine only (Debian 12,
-kernel 6.1, Docker 20.10.24), with a scripted server in place of the model; details in
-[`docs/11`](docs/11-local-llm-backend.md#7-the-bash-tool-does-not-work-in-the-hardened-container).
+its workspace, but Claude Code aborts as soon as it runs a command: 20 sessions out of 20, against none
+out of 20 in the bare container. It also aborted in 3 of the 40 sessions that ran no command. The seccomp
+profile refuses one system call that Claude Code needs, `restart_syscall`; with it allowed, 60 sessions
+out of 60 completed. The profile is left unchanged so that it stays the one that the report describes.
+These figures come from one machine and a scripted server in place of the model:
+[raw results and commands](docs/evidence/2026-12-29-agent-sessions/),
+[explanation](docs/11-local-llm-backend.md#7-the-bash-tool-does-not-work-in-the-hardened-container).
 
 ## Try it
 
@@ -42,8 +43,8 @@ make test        # checks the results
 ```
 
 You need Docker, `bash` and `make`, as a regular user allowed to run Docker. No API key, model,
-gateway or root access. It takes about a minute (56 s measured
-on 2026-12-29 on 8 vCPUs with an empty Docker cache).
+gateway or root access. It takes about a minute ([53 s](docs/evidence/2026-12-29-docker-only/time.txt)
+on 2026-12-29, on 8 vCPUs with an empty Docker cache).
 `make test` prints:
 
 ```
@@ -60,7 +61,7 @@ gateway: NOT_TESTED (expected NOT_TESTED)  [ok]
 matrix: as expected
 ```
 
-`make clean` removes the containers and networks. What the demo downloads, opens and leaves behind is
+`make clean` removes the containers and the network. What the demo downloads, opens and leaves behind is
 listed in [`docs/demo-footprint.md`](docs/demo-footprint.md).
 
 ## How the hardening works
@@ -69,11 +70,12 @@ The hardened container runs as a non-root user (UID 10001) with a read-only root
 capability, `no-new-privileges`, a seccomp allowlist, memory, CPU and PID limits, and a network
 without a route to the Internet. Three choices matter more than the list of flags:
 
-- **Lock the directory, not the files.** Making `settings.json` and the skills read-only one by one
-  leaves `.claude/` writable, so an agent can drop `settings.local.json`, `commands/` or `agents/`,
-  which Claude Code also reads. In a recorded test, a model obeyed a `CLAUDE.md` dropped that way
-  ([`hardening-dir-ro/`](docs/evidence/hardening-dir-ro/)). Here the whole directory is mounted
-  read-only, and empty read-only placeholders occupy the paths outside it.
+- **Lock what does not exist yet.** Making `settings.json` and the skills read-only one by one leaves
+  room for new files that Claude Code also reads. Here the whole project `.claude/` is mounted read-only,
+  so nothing can be added to it, and empty read-only files occupy the paths outside it, such as
+  `CLAUDE.local.md`. In a recorded test, `qwen3:8b` obeyed a poisoned memory file dropped at such a path;
+  with the placeholders, the drop is refused ([`hardening-dir-ro/`](docs/evidence/hardening-dir-ro/), one
+  run each).
 - **Test the lock itself.** File permissions also stop attacks 2 and 3, and would hide a missing
   read-only flag. The demo therefore opens 13 protected paths in a way that the mount refuses
   first, and `make test` fails if one of these mounts has become writable.
@@ -103,14 +105,15 @@ profile; `config/` the configuration under attack. Everything else is indexed in
 
 - **It measures the damage, not the persuasion.** The attacks are shell commands run with
   `docker exec`, as if the agent were fully compromised. Claude Code itself is not started in the
-  demo. Five sessions in which real models were told directly to change the configuration are recorded
-  in [`docs/evidence/injection-live/`](docs/evidence/injection-live/).
+  demo; [`tests/agent/`](tests/agent/measure.sh) does it with a scripted server. Five sessions with real
+  models are recorded in [`docs/evidence/injection-live/`](docs/evidence/injection-live/), four of which
+  were told to change the configuration.
 - **The profiles differ by more than the mounts.** The bare container runs as root, on purpose. The
   outcome of each attack reproduces; the effect of each option taken alone is not isolated. For
   instance, a non-root user could not write to `/etc` even on a writable root.
 - **The Docker host stays reachable.** `--internal` cuts the route to the Internet, not to services
   that the host exposes on all interfaces: the SSH port of a Docker host accepted a connection from
-  the hardened container (2026-12-29).
+  the hardened container ([raw output](docs/evidence/2026-12-29-docker-only/other-observations.txt)).
 - **Some configuration paths stay writable**: other file names in `~/.claude`, which holds the session
   state, and nested ones such as `src/.claude/` in the workspace. Whether Claude Code would load the
   latter was not tested.
