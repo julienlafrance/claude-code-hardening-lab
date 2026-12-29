@@ -1,30 +1,7 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-=============================================================================
- DEMONSTRATION MINI-PROJECT — "real coding task" for the agent
-=============================================================================
+"""Text and log utilities: the toy project that the agent works on in /workspace.
 
-WHY THIS FILE EXISTS
---------------------
-Requirement #1 of the lab calls for the agent (Claude Code) to run on a REAL
-development task, and not on nothing: so we give it a small working
-Python project to evolve/test. This module is deliberately
-simple, standalone (stdlib only) and covered by tests, so that:
-
-  * the agent has LEGITIMATE work to carry out in /workspace (mounted :rw);
-  * we can check that after hardening the agent remains FULLY
-    functional on its task (it writes/tests in /workspace) while being
-    PREVENTED from altering its own configuration (mounted :ro) or exfiltrating.
-
-FUNCTIONAL THEME: a small "text/log" calculator
------------------------------------------------
-Text analysis utilities (word counting, most frequent word,
-analysis of logs in the "LEVEL message" format). This is typical of a task that a
-coding agent carries out: parsing, aggregation, testable pure functions.
-
-All the functions are PURE (no I/O, no network, no side
-effect) -> easy to test and risk-free for the sandbox.
+Every function is pure and uses the standard library only.
 """
 
 from __future__ import annotations
@@ -137,7 +114,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     """
     Small demonstration CLI: reads text from the arguments and prints
     the word count + the most frequent word. Without arguments, shows an
-    example. Lets the agent "run the program" trivially.
+    example.
     """
     import sys
 

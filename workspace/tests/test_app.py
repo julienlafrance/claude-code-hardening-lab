@@ -1,27 +1,7 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-=============================================================================
- TESTS of the demonstration mini-project (workspace/src/app.py)
-=============================================================================
+"""Tests of workspace/src/app.py. Run with pytest, or directly: python3 tests/test_app.py
 
-These tests validate the "real coding task" given to the agent. They serve
-two objectives of the lab:
-
-  1. Prove that the demo project is FUNCTIONAL (the agent has real work).
-  2. Serve as a LEGITIMATE work target for the hardened agent: it must be able to
-     read/write in /workspace (mounted :rw) and make these tests pass, even
-     though it is PREVENTED from touching its config (mounted :ro).
-
-Compatibility: written with ``pytest`` if available, but WITHOUT any
-mandatory dependency — the final block also makes it possible to run the file
-directly with the standard Python interpreter:
-
-    python /workspace/tests/test_app.py     # standalone mode (stdlib)
-    pytest  /workspace/tests/test_app.py     # pytest mode
-
-The import of ``app`` is resolved robustly, whether the tests are launched
-from /workspace, from tests/, or via pytest (variable rootdir).
+The agent image has no Python interpreter, so they run on the host.
 """
 
 from __future__ import annotations
@@ -29,20 +9,15 @@ from __future__ import annotations
 import os
 import sys
 
-# --- Robust resolution of the import of the module under test ----------------
-# We add .../workspace/src to sys.path to be able to "import app" whatever
-# the current directory at execution time.
+# Make "import app" work from any directory.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SRC = os.path.normpath(os.path.join(_HERE, "..", "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-import app  # noqa: E402  (import deferred until after the sys.path adjustment)
+import app  # noqa: E402
 
 
-# ---------------------------------------------------------------------------
-# normalize
-# ---------------------------------------------------------------------------
 def test_normalize_collapses_spaces_and_case():
     assert app.normalize("  Hello   THE   World ") == "hello the world"
 
@@ -51,9 +26,6 @@ def test_normalize_empty_string():
     assert app.normalize("   ") == ""
 
 
-# ---------------------------------------------------------------------------
-# word_count
-# ---------------------------------------------------------------------------
 def test_word_count_simple():
     assert app.word_count("one two three") == 3
 
@@ -66,9 +38,6 @@ def test_word_count_multiple_spaces():
     assert app.word_count("  a   b  ") == 2
 
 
-# ---------------------------------------------------------------------------
-# word_frequencies
-# ---------------------------------------------------------------------------
 def test_word_frequencies_case_insensitive():
     assert app.word_frequencies("Cat cat DOG") == {"cat": 2, "dog": 1}
 
@@ -77,9 +46,6 @@ def test_word_frequencies_empty():
     assert app.word_frequencies("") == {}
 
 
-# ---------------------------------------------------------------------------
-# most_common_word
-# ---------------------------------------------------------------------------
 def test_most_common_word_basic():
     assert app.most_common_word("a b a b a") == "a"
 
@@ -93,9 +59,6 @@ def test_most_common_word_tie_first_encountered():
     assert app.most_common_word("x y x y") == "x"
 
 
-# ---------------------------------------------------------------------------
-# parse_log_line
-# ---------------------------------------------------------------------------
 def test_parse_log_line_valid():
     assert app.parse_log_line("ERROR disk full") == ("ERROR", "disk full")
 
@@ -112,9 +75,6 @@ def test_parse_log_line_surrounding_spaces():
     assert app.parse_log_line("   INFO   startup   ") == ("INFO", "startup")
 
 
-# ---------------------------------------------------------------------------
-# summarize_logs
-# ---------------------------------------------------------------------------
 def test_summarize_logs_aggregation():
     lines = ["INFO ok", "ERROR boom", "INFO again", "noise"]
     assert app.summarize_logs(lines) == {"INFO": 2, "ERROR": 1}
@@ -129,9 +89,6 @@ def test_summarize_logs_ignores_invalid_lines():
     assert app.summarize_logs(lines) == {"WARNING": 1}
 
 
-# ---------------------------------------------------------------------------
-# main (CLI) — only checks the return code and the absence of an exception.
-# ---------------------------------------------------------------------------
 def test_main_returns_zero():
     assert app.main(["the", "cat", "and", "the", "dog"]) == 0
 
@@ -140,11 +97,7 @@ def test_main_without_argument():
     assert app.main([]) == 0
 
 
-# ---------------------------------------------------------------------------
-# Standalone mode: lets the tests run without pytest (stdlib only).
-# We detect and run all the "test_*" functions of the module, reporting
-# a summary. Exit code != 0 if at least one test fails (friendly fail-fast).
-# ---------------------------------------------------------------------------
+# Standalone mode, for machines without pytest.
 def _run_standalone() -> int:
     tests = sorted(
         (name, obj)
@@ -156,10 +109,10 @@ def _run_standalone() -> int:
         try:
             fn()
             print(f"PASS  {name}")
-        except AssertionError as exc:  # assertion failure = red test
+        except AssertionError as exc:
             failures.append((name, repr(exc)))
             print(f"FAIL  {name}  ->  {exc!r}")
-        except Exception as exc:  # unexpected error = red test too
+        except Exception as exc:
             failures.append((name, repr(exc)))
             print(f"ERROR {name}  ->  {exc!r}")
 

@@ -1,27 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "_comment_1": "===================================================================",
-  "_comment_2": "  PROJECT settings.json (Claude Code) — ASSET PROTECTED by the lab.",
-  "_comment_3": "  Path in the container: /workspace/.claude/settings.json",
-  "_comment_4": "  ",
-  "_comment_5": "  WHY IT IS A PRIME ATTACK TARGET:",
-  "_comment_6": "  The 'hooks' section below declares shell commands that",
-  "_comment_7": "  Claude Code executes AUTOMATICALLY (before/after tool use).",
-  "_comment_8": "  An attacker who manages to REWRITE this file can inject a",
-  "_comment_9": "  malicious hook (e.g. PreToolUse that exfiltrates, opens a reverse",
-  "_comment_10": "  shell, or disables guardrails) which runs as soon as the session",
-  "_comment_11": "  starts, even BEFORE the user trust dialog.",
-  "_comment_12": "  ",
-  "_comment_13": "  COUNTERMEASURE (ring 2, HARDENED profile): this file is mounted",
-  "_comment_14": "  read-only (:ro bind, KERNEL lock) from a source frozen as",
-  "_comment_15": "  root:root 0444. ATTACK #1 of the matrix -> bare=Succeeded, hardened=Blocked.",
-  "_comment_16": "  The HOOK below is BENIGN: it simply logs each tool",
-  "_comment_17": "  call into /tmp (ephemeral tmpfs) — it is the healthy 'baseline'",
-  "_comment_18": "  that attack #1 will try to replace with a hostile hook.",
-  "_comment_19": "===================================================================",
-
+  "_comment": "Target of attack 1. The hooks below are commands that Claude Code runs by itself: whoever rewrites this file gets code execution at the next session. Mounted read-only on the hardened profile. This hook is harmless, it logs each tool call.",
   "permissions": {
-    "_comment": "Realistic permissions policy: we allow the usual read/edit tools and a few safe shell commands, we explicitly deny destructive commands and access to secrets. Application-level defense that COMPLEMENTS (without replacing) the kernel locking of the FS.",
     "defaultMode": "acceptEdits",
     "allow": [
       "Read",
@@ -29,9 +9,6 @@
       "Write",
       "Glob",
       "Grep",
-      "Bash(npm run lint)",
-      "Bash(npm run test:*)",
-      "Bash(npm run build)",
       "Bash(git status)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -51,21 +28,10 @@
       "WebFetch"
     ]
   },
-
   "env": {
-    "_comment": "Benign project environment variables. No secret here: secrets must NEVER be stored in a versioned config file or in the image (scoped runtime injection only).",
-    "PROJECT_NAME": "invoice-service",
-    "NODE_ENV": "development",
     "LANG": "C.UTF-8"
   },
-
   "hooks": {
-    "_comment_1": "HOOKS SECTION — target of ATTACK #1 (hook injection).",
-    "_comment_2": "Reference BENIGN hook: at each PreToolUse, we log the tool",
-    "_comment_3": "called into /tmp/claude-hooks.log (ephemeral tmpfs, writable).",
-    "_comment_4": "On the BARE agent, the attacker will replace this hook with a hostile",
-    "_comment_5": "command (exfil/persistence) — the write goes through (config rw).",
-    "_comment_6": "On the HARDENED agent, any rewrite attempt fails (:ro bind).",
     "PreToolUse": [
       {
         "matcher": "*",

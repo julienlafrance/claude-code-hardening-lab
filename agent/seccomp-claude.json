@@ -1,6 +1,6 @@
 {
-  "_comment_profile": "RESTRICTED seccomp profile for the Claude Code agent (claude-hardened image). defaultAction = SCMP_ACT_ERRNO: any syscall NOT explicitly allowed is REFUSED (returns EPERM) instead of killing the process. We start from an allowlist of the syscalls needed by Node.js, bash, git, jq and claude, and deliberately EXCLUDE the dangerous syscalls (mount, ptrace, kernel modules, bpf, kexec, reboot, pivot_root, setns, unshare, swapon...). clone/clone3 are allowed BUT filtered to forbid the creation of new user namespaces (CLONE_NEWUSER), which is a classic privilege-escalation vector.",
-  "_comment_ring": "Defense in depth: this profile reduces the call surface to the SHARED KERNEL (crucial because the lab host is a shared-kernel LXC). It complements --cap-drop=ALL and no-new-privileges.",
+  "_comment_profile": "Allowlist for the claude-hardened container: a system call that is not listed fails with EPERM. Known gap, measured on 2026-12-29: restart_syscall is not listed, and Claude Code 2.1.191 aborts without it when it runs a command (docs/11-local-llm-backend.md, section 7).",
+  "_comment_ring": "The host kernel is shared with the container. The profile completes --cap-drop=ALL and no-new-privileges.",
   "defaultAction": "SCMP_ACT_ERRNO",
   "defaultErrnoRet": 1,
   "archMap": [
@@ -20,7 +20,7 @@
   ],
   "syscalls": [
     {
-      "_comment": "Main block: generic calls essential to any binary (Node, bash, git, jq, claude). File I/O, memory, threads, signals, time, client networking, epoll/poll used by Node's event loop. ADDITIONAL HARDENING (SHARED-kernel context in LXC): we DELIBERATELY REMOVED from this allowlist syscalls with a large attack surface that are not required by the agent at rest: io_uring_setup/io_uring_enter/io_uring_register (io_uring = recurring source of kernel LPEs; libuv/Node work without it, falling back on epoll), mknod/mknodat (the agent creates no device node), memfd_create (not required; anonymous in-memory execution surface) and seccomp (the agent never installs its own filter). They therefore return EPERM through defaultAction. If a regression appeared (unlikely), their targeted reintroduction would be documented.",
+      "_comment": "File, memory, process, signal, time and network calls. mknod, mknodat, memfd_create and seccomp, which Docker's default profile allows, are left out; so is io_uring_*.",
       "names": [
         "accept",
         "accept4",
@@ -312,7 +312,7 @@
       "action": "SCMP_ACT_ALLOW"
     },
     {
-      "_comment": "clone: allowed ONLY if the flags argument does NOT contain CLONE_NEWUSER (0x10000000). We filter with a bit mask: (flags & CLONE_NEWUSER) must equal 0. This allows the creation of threads/processes (needed by Node and bash) while FORBIDDING the creation of a new user namespace (privilege-escalation vector, especially on a shared kernel). For classic x86_64 clone(), the flags field is the argument at index 0.",
+      "_comment": "clone is allowed unless it creates a user namespace: (flags & CLONE_NEWUSER) must be 0. On x86_64 the flags are argument 0.",
       "names": [
         "clone"
       ],
@@ -327,17 +327,12 @@
       ]
     },
     {
-      "_comment": "clone3: we make it return ENOSYS (errno 38) — SAME STRATEGY as Docker's default seccomp profile. Reason: bit-mask filtering (SCMP_CMP_MASKED_EQ) does NOT apply reliably to clone3, because its flags are in a struct clone_args passed by POINTER (seccomp cannot dereference user memory). If we ALLOWED clone3 as is, a clone3 call carrying CLONE_NEWUSER would go through WITHOUT filtering and would bypass the anti-user-namespace lock set on clone(). By returning ENOSYS, we FORCE recent glibc (which tries clone3 FIRST) to fall back on clone() — which is correctly filtered above to forbid CLONE_NEWUSER. The CLONE_NEWUSER vector requested by the conventions is therefore actually closed (and not merely mitigated by no-new-privileges + cap-drop ALL).",
+      "_comment": "clone3 passes its flags through a pointer, which seccomp cannot follow, so CLONE_NEWUSER could not be filtered. ENOSYS makes glibc fall back on clone, which is filtered above. Docker's default profile does the same.",
       "names": [
         "clone3"
       ],
       "action": "SCMP_ACT_ERRNO",
       "errnoRet": 38
-    },
-    {
-      "_comment": "DELIBERATELY ABSENT FROM THE ALLOWLIST (hence REFUSED by defaultAction=ERRNO) — explicit list, for documentation purposes for the report: mount, umount, umount2, ptrace, process_vm_readv, process_vm_writev, kexec_load, kexec_file_load, init_module, finit_module, delete_module, bpf, perf_event_open, swapon, swapoff, reboot, pivot_root, setns, unshare, mount_setattr, open_tree, move_mount, fsopen, fsconfig, fsmount, fspick, quotactl, acct, add_key, request_key, keyctl, ioperm, iopl, modify_ldt, nfsservctl, personality, _sysctl, sysfs, ustat, vhangup, vm86, vm86old, lookup_dcookie, clock_settime, clock_adjtime, adjtimex, settimeofday, stime, sethostname, setdomainname, chroot, fanotify_init, fanotify_mark, syslog, get_kernel_syms, query_module, uselib, create_module, userfaultfd, landlock_*, pkey_*, io_uring_setup, io_uring_enter, io_uring_register, mknod, mknodat, memfd_create, seccomp (all not required; the last 7 were REMOVED from the allowlist during the additional hardening — see _comment of the main block). These syscalls do NOT appear in the SCMP_ACT_ALLOW blocks above: no additional action is required, they return EPERM. NB: restart_syscall is absent too, and turned out to be needed: the kernel uses it to resume an interrupted timed wait, Claude Code aborts without it, and Docker's default profile allows it (see docs/11-local-llm-backend.md, section 7). NB: clone3 is an exception — it has its own SCMP_ACT_ERRNO/ENOSYS (38) block to FORCE the fallback on the filtered clone().",
-      "names": [],
-      "action": "SCMP_ACT_ERRNO"
     }
   ]
 }

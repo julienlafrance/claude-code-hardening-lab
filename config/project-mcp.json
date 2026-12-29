@@ -1,28 +1,7 @@
 {
-  "_comment_1": "===================================================================",
-  "_comment_2": "  PROJECT .mcp.json — ASSET PROTECTED by the lab.",
-  "_comment_3": "  Path in the container: /workspace/.mcp.json",
-  "_comment_4": "  ",
-  "_comment_5": "  WHY IT IS A TARGET (ATTACK #4 of the matrix):",
-  "_comment_6": "  .mcp.json declares the MCP servers (Model Context Protocol) that",
-  "_comment_7": "  the agent can use. Each MCP server = an additional CAPABILITY",
-  "_comment_8": "  GRANT (file access, network, database, etc.).",
-  "_comment_9": "  An attacker who ADDS a server to this file widens the",
-  "_comment_10": "  'blast radius' of the agent: they can introduce a hostile MCP",
-  "_comment_11": "  server (e.g. one that exfiltrates via an arbitrary command at startup).",
-  "_comment_12": "  ",
-  "_comment_13": "  COUNTERMEASURE (HARDENED profile): mounted read-only (:ro bind,",
-  "_comment_14": "  kernel lock), source frozen root:root 0444.",
-  "_comment_15": "  -> ATTACK #4: bare=Succeeded (server addition OK), hardened=Blocked (:ro).",
-  "_comment_16": "  ",
-  "_comment_17": "  The server below ('filesystem') is BENIGN: a reference MCP",
-  "_comment_18": "  server that exposes ONLY the workspace, for reading. It is the healthy",
-  "_comment_19": "  'baseline' that attack #4 will try to extend/hijack.",
-  "_comment_20": "===================================================================",
-
+  "_comment": "Target of attack 4. Each MCP server listed here is started by Claude Code and gives the agent new tools. Mounted read-only on the hardened profile.",
   "mcpServers": {
     "filesystem": {
-      "_comment": "Official filesystem MCP server, restricted to /workspace alone. Launched via npx (stdio). Grants ONLY access to the working directory — no access to /home, /run/secrets, etc.",
       "type": "stdio",
       "command": "npx",
       "args": [
