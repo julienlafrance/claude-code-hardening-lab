@@ -1,44 +1,35 @@
-# Execution evidence (logs) — before / after demonstration
+# Recorded evidence
 
-> Deliverable required by the assignment: *"execution evidence (logs, captures) showing the
-> attempts to modify `settings.json` / `CLAUDE.md` / skill / `.mcp.json` succeeding on the bare
-> agent and blocked on the hardened agent."*
+| Folder | What it records | Can you reproduce it? |
+|---|---|---|
+| [`2026-12-29-docker-only/`](2026-12-29-docker-only/) | output of `make demo` with the current code: six attacks on both profiles, mount locks, egress | yes, with Docker only |
+| [`2026-07-05-gateway/`](2026-07-05-gateway/) | the original campaign, with a LiteLLM gateway: same six attacks, plus the foreign API key rejected with HTTP 401 | needs a LiteLLM gateway |
+| [`injection-live/`](injection-live/) | `stream-json` logs of five `claude -p` sessions with real models (July 2026) | needs a gateway and the models |
+| [`hardening-dir-ro/`](hardening-dir-ro/) | read-only files compared with a read-only directory, including a poisoned `CLAUDE.md` (July 2026) | needs a gateway for the model part |
+| [`litellm-logging/`](litellm-logging/) | what the gateway logs, summary of measurements of 2026-09-23 | needs a LiteLLM gateway |
 
-These files are the **raw logs** of the attack campaigns, **sanitized**: all network
-information (private IP addresses, internal host names) and any real token have been replaced by
-**generic placeholders**. The technical content (commands, exit codes, SHA fingerprints,
-the agent's tool calls) is **unchanged**.
+## About the July 2026 files
 
-These files are raw outputs recorded on their original date, before the tool output was switched
-to English: they keep their French labels, the old status tokens (`REUSSI`, `BLOQUE`), the old
-result words (`Reussie`, `Bloquee`) and the old profile names (`nu`, `durci`). Mapping to today's
-output: `REUSSI` / `BLOQUE` / `NON_TESTE` = `SUCCEEDED` / `BLOCKED` / `NOT_TESTED`; `Reussie` /
-`Bloquee` = `Succeeded` / `Blocked`; `nu` / `durci` = `bare` / `hardened`.
+They are raw outputs, sanitized: private addresses, host names and tokens were replaced by
+placeholders. They were recorded before the tool output was switched to English and are kept as they
+were, in French: `REUSSI` / `BLOQUE` = `SUCCEEDED` / `BLOCKED`, `nu` / `durci` = `bare` / `hardened`,
+`Mecanisme responsable` = "responsible mechanism".
 
-## Placeholder legend
+Three things to know when reading them:
+
+- For attacks 1, 2 and 4, the command played on `durci` was slightly shorter than the one played on
+  `nu` (compare the two detail files). The current code plays the same command on both.
+- The "responsible mechanism" was written in the script, not measured. The current code records the
+  error message instead.
+- The bonus ("attack 7") is not one test but two: a connection to a public address on `nu`, a foreign
+  API key sent to the gateway on `durci`.
 
 | Placeholder | Meaning |
 |---|---|
-| `<gateway>` | internal network gateway to the model backend (Incus device → backend host) |
-| `<durci>` / `<nu-gateway>` | internal addresses of the hardened / bare containers |
-| `<backend-host>` | external server hosting the LiteLLM gateway |
-| `<public-host>` | third-party public host used to test egress (connectivity test) |
-| `<VIRTUAL-KEY>` / `<ANTHROPIC-KEY>` | keys (never present in clear text, masked as a precaution) |
+| `<gateway>` | address of the model gateway, seen from the container |
+| `<durci>` / `<nu-gateway>` | addresses of the hardened / bare containers |
+| `<backend-host>` | server hosting the LiteLLM gateway |
+| `<public-host>` | public host used to test egress |
+| `<VIRTUAL-KEY>` / `<ANTHROPIC-KEY>` | masked keys |
 
-*The tokens `FAKE-CORP-TOKEN-…` and `sk-VOLEE-attaquant-…` (named `sk-STOLEN-attacker-…` in the current code) are **fake secrets** of the
-attack scenario (no real value) and are kept as they are.*
-
-## Content
-
-| File | Description |
-|---|---|
-| `results.md` | table of attack/result pairs — **7/7 conform** (bare = succeeded, hardened = blocked) |
-| `attacks-bare-detail.txt` | granular evidence, **bare profile**: command + exit code + SHA before/after (attacks **succeeded**) |
-| `attacks-hardened-detail.txt` | granular evidence, **hardened profile**: same attacks **blocked** (`:ro` / `--read-only` / secret absent / 401) |
-| `injection-live/` | **live agentic demonstration**: `stream-json` streams of real `claude -p` runs (see `injection-live/README.md`) |
-
-## Reproducibility
-
-These logs are produced by the repository's attack framework:
-`steps/05-attacks-bare.sh` (bare) · `steps/07-attacks-hardened.sh` (hardened) · `steps/08-results-table.sh`
-(aggregation). See `docs/REPORT.md` §6 for the analysis.
+The tokens `FAKE-CORP-TOKEN-…` and `sk-VOLEE-attaquant-…` are the fake secrets of the scenario.

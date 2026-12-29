@@ -1,6 +1,6 @@
 # Directory-level hardening — before / after
 
-> Surface analysis (step 2 of the assignment): **file-by-file** `:ro` protects the
+> Surface analysis: **file-by-file** `:ro` protects the
 > *named* config files (settings.json, CLAUDE.md, .mcp.json, skills) but **leaves the
 > parent directory `.claude` writable**. A compromised agent can **drop a NEW config
 > file** there that Claude Code loads anyway (`settings.local.json`, `commands/`, `agents/`,
@@ -37,5 +37,5 @@ creatable, `bloque` = blocked, `DEPOSE` = dropped, `REFUSE` = refused, `EMPOISON
 today `SUCCEEDED` / `BLOCKED` / `NOT_TESTED`) nor the profile names (`nu` / `durci`, today
 `bare` / `hardened`).
 
-Effects verified in parallel: the agent remains **functional** (healthcheck OK) and the
-**7/7 campaign remains conform** (the 6 attacks + bonus remain blocked).
+The surface part (`after-surface.txt`) is now covered by the demo: step 07 opens these locations for
+writing and expects `Read-only file system`. The model part was recorded once per case.
