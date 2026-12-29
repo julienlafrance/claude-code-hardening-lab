@@ -19,6 +19,7 @@ cp .secret/litellm.env.example .secret/litellm.env
 # 2) Authorized SSH key (hardened profile): put your public key in it
 cp config/ssh-authorized_keys.example config/ssh-authorized_keys
 #    edit config/ssh-authorized_keys
+#    SSH access needs step 06 to run as root: dropbear only accepts a key file owned by UID 10001
 
 # 3) Full fail-fast chain: 00 -> 08 (no teardown)
 ./run.sh all                    # add SKIP_INCUS=1 if you are already inside the instance
@@ -39,8 +40,9 @@ scripts/check-matrix.sh --with-backend     # expects the bonus to be BLOCKED
 
 Two extras: `scripts/recreate-daily.sh` destroys and re-creates the hardened container against
 persistence (24 h timer in `scripts/systemd/`), and `docker compose --profile hardened up -d` (or
-`--profile bare`) is a declarative variant. `run.sh` remains the reference path: it also
-provisions the host, the permissions and the evidence.
+`--profile bare`) is a declarative variant. `run.sh` remains the reference path. The Compose variant
+is weaker: it mounts the configuration read-only file by file and does not lock the `.claude/`
+directory, so new configuration files can still be dropped there; the demo does not test it.
 
 ## How the full lab is wired
 

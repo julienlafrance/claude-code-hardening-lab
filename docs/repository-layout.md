@@ -39,7 +39,7 @@
 │   ├── 02-build.sh            07-attacks-hardened.sh
 │   ├── 03-config-perms.sh     08-results-table.sh
 │   └── 04-run-bare.sh         09-teardown.sh
-├── attacks/                   (documented attack scenarios 01..06 + injection payloads)
+├── attacks/                   (probes.sh, played on both profiles; scenarios 01..06; injection payloads)
 ├── lib/log.sh                 (shared logger + loading of .secret/litellm.env)
 ├── scripts/
 │   ├── incus-host.sh          (provisions the disposable Incus host "lab-claude-host")
@@ -50,7 +50,7 @@
 │   └── litellm-test-*.sh      (gateway logging tests; need SSH access to the gateway host)
 ├── backend/                   (LiteLLM observability settings to merge on the gateway)
 ├── docs/                      (report REPORT.md + appendices, in-depth notes, evidence/)
-│   └── evidence/              (sanitized evidence: attack logs, before/after hashes)
+│   └── evidence/              (sanitized evidence: attack logs, before/after hashes, recorded sessions)
 ├── .runtime/                  (per-profile config copies made at run time; gitignored)
 └── evidence/                  (raw evidence generated at run time; gitignored)
 ```

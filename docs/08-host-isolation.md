@@ -1,6 +1,6 @@
 # 08 — Host isolation (ring 1): LXC container vs VM
 
-> The assignment grades the **Docker** hardening (ring 2). **Ring 1** (the disposable host that
+> The subject of the assignment is the **Docker** hardening (ring 2). **Ring 1** (the disposable host that
 > contains the whole Docker sandbox) is dealt with here: we **implement** an Incus (LXC)
 > container and **document** the Incus VM as the ideal target. This chapter justifies that
 > choice honestly and states an **explicit recommendation**.
@@ -14,7 +14,7 @@ Two boundaries are stacked:
 
 - **Ring 1** — disposable Incus host `lab-claude-host`: isolates **the whole lab** (Docker + agent)
   from the student's real machine. Destroyed with one `incus delete --force`: no trace left.
-- **Ring 2** — Docker container `claude-hardened` (the **graded part**): applies the
+- **Ring 2** — Docker container `claude-hardened` (the **subject of the lab**): applies the
   read-only partitioning + the Docker hardening.
 
 A compromised agent must cross **both** to reach the real host.
@@ -38,7 +38,7 @@ incus launch images:debian/12 lab-claude-host -c security.nesting=true
 
 > **Honest note for the report.** An LXC container shares the host's kernel; enabling
 > `security.nesting=true` to allow nested Docker **weakens** isolation. It is therefore
-> **less secure** than a VM. This is a deliberate choice: the **graded part** is the
+> **less secure** than a VM. This is a deliberate choice: the **subject of the lab** is the
 > **Docker** hardening (ring 2), not host isolation. The LXC choice favors the **iteration
 > speed** of the lab.
 

@@ -35,10 +35,10 @@
 #    - lab_egress   : network with FREE egress (internal: false = NAT/Internet) for
 #                    the BARE profile ONLY (materializes the absence of confinement).
 #
-#  NOTE: the SCRIPTED flow (steps/06) remains the TESTED reference; it creates
-#  `lab_internal --internal` with an auto subnet and DISCOVERS the gateway at
-#  run time. Compose FIXES the subnet to stay declarative. Both reach
-#  the same `litellm` device (which listens on 0.0.0.0:3101 on the instance side).
+#  NOTE: the scripted flow (steps/06) is the reference and the only one the demo tests.
+#  This file is weaker on one point: the configuration is mounted read-only file by
+#  file, so the `.claude/` directory stays writable and new configuration files can be
+#  dropped there. steps/06 mounts the whole directory read-only.
 #
 #  IMPORTANT (lab rules) — FORBIDDEN traps, never used:
 #    -> never mount /var/run/docker.sock,

@@ -38,13 +38,12 @@ according to the requested model:
         |  SINGLE egress: gateway 172.31.7.1:3101        |             (LiteLLM's API key, not the agent's)
         v  (lab_internal --internal, Incus device)        +-- litellm-db (PostgreSQL): keys/usage/audit
    =============== TRUST BOUNDARY ================       +-- open-webui (human console)
-   (everything on the left is HARDENED and GRADED;        (assumed secured elsewhere,
+   (everything on the left is hardened by the lab;        (assumed secured elsewhere,
     the backend host, on the right, is assumed             described at the interface level)
     secured elsewhere)
 ```
 
-- **On the left (graded)**: the agent and its Docker confinement. This is the **part the lab is
-  about**.
+- **On the left**: the agent and its Docker confinement, the subject of the lab.
 - **On the right (out of scope)**: the backend host. We do **not** harden the backend host in
   this lab; we **assume it is secured elsewhere** and describe it only at the **interface**
   level: an address (`backend-host:3101`), a protocol (Anthropic-compatible), an auth (scoped

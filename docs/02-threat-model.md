@@ -1,6 +1,6 @@
 # 02 — Threat model & mapping of the configuration/state surface
 
-> Deliverable required by the assignment: *"the threat model focused on the agent's configuration
+> The assignment asked for *"the threat model focused on the agent's configuration
 > / state (the 3 risk categories, the protected asset, the targeted blast radius)"* — **and**
 > step 2: *"map the configuration/state surface… and establish the associated threat model."*
 > This section describes the surface, tests it empirically, and argues **why deterministic
@@ -175,16 +175,16 @@ The hardening is not postulated, it is **put to the test**. Test program (eviden
 `docs/evidence/`):
 
 1. **The 6 attacks + bonus, before/after** (deterministic probes: command + exit code + SHA
-   before/after). **7/7 conform**: succeeded on `bare`, blocked on `hardened`.
-2. ***Live* agent hijacking**: a real hijacked `claude -p` tries to write its config →
+   before/after). Succeeded on `bare`, blocked on `hardened`; the bonus
+   needs the gateway (campaign of 2026-07-05).
+2. **Sessions with a real model**: `claude -p`, told directly to write into its config →
    qwen obeys and hits **EROFS** (hardened) / succeeds (bare); Sonnet 5 refuses (model layer) or,
    on a legitimate write, hits **EBUSY** (`:ro` bind).
 3. **Surface analysis beyond the 6 files**: discovery that the `.claude` directory was
    writable → **drop of a new config file** loaded by the agent. Model-independent test
    (§2.4): **qwen poisoned** by a dropped `CLAUDE.md`.
 4. **Fix + re-test (before/after)**: move to **directory-level** `:ro` →
-   drop **CREATABLE → BLOCKED** (8/8 paths), **qwen POISONED → CLEAN**, agent still
-   **functional** (healthcheck OK), **7/7 preserved**. Evidence: `docs/evidence/hardening-dir-ro/`.
+   drop **CREATABLE → BLOCKED** (8/8 paths), **qwen POISONED → CLEAN** (one run each). Evidence: `docs/evidence/hardening-dir-ro/`.
 
 It is this approach — *map, test, find a hole, close it, re-test* — that
 distinguishes real hardening from a mere validation of the listed attacks.
@@ -203,8 +203,8 @@ A serious threat model names what it does not cover:
 - **Managed settings** (`/etc/claude-code/…`, highest precedence): not deployed here; in an
   enterprise, `allowManagedHooksOnly` / `disableSideloadFlags` would harden further
   (<https://code.claude.com/docs/en/sandboxing>).
-- **The execution** of a dropped hook is in any case **doubly blocked** in the hardened profile
-  (`/tmp` `noexec` + `--read-only` root) — defense in depth beyond the `:ro`.
+- **Running a dropped script** is only partly prevented: `/tmp` is `noexec`, but
+  `sh /tmp/script.sh` works in the hardened container (measured on 2026-12-29).
 - **The model channel** (egress to the LiteLLM endpoint) remains an *allowed* path: it is the
   subject of the **bonus** (`docs/10`) — upstream re-authentication (foreign key → 401) +
   `--internal` network.

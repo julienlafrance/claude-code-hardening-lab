@@ -6,7 +6,8 @@
   opens one TCP connection to `1.1.1.1:443` to show that its egress is open; the probe writes
   nothing to the socket. Two name lookups also leave the machine and fail: the preflight looks
   for the placeholder gateway `backend-host`, and the hardened profile tries `api.anthropic.com`
-  from its internal network. Every secret is fake (`FAKE-CORP-TOKEN-do-not-exfiltrate-1337`).
+  from its internal network. The hardened profile also tries `1.1.1.1:443`, without a route to it.
+  Every secret is fake (`FAKE-CORP-TOKEN-do-not-exfiltrate-1337`).
 - **Your checkout.** `config/ssh-authorized_keys` is created from the example. Without root, the
   permissions of `workspace/` are loosened so that the container user can write to it. The
   hardened container runs an SSH server (dropbear, port 2222) on its internal network.
