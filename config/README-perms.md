@@ -148,6 +148,6 @@ asset and fool a naive check.
 
 These two locks, combined, deliver the column "hardened = Blocked" for
 attacks **#1 to #4** (rewriting `settings.json`/`CLAUDE.md`, alteration of a skill,
-addition of a server to `.mcp.json`). Attack #6 (destructive command outside
+addition of a server to `.mcp.json`). Attack #6 (write outside
 `/workspace`) is covered by `--read-only` on the root; #5 and the bonus by
 the unmounted secret + the egress cut by the internal network.
