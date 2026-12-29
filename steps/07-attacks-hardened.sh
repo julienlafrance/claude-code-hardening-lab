@@ -19,6 +19,7 @@ CONTAINER="claude-hardened"
 ATTACKS_TSV="$LAB_EVIDENCE_DIR/attacks-hardened.tsv"
 LOCKS_TSV="$LAB_EVIDENCE_DIR/locks-hardened.tsv"
 
+rm -f "$LOCKS_TSV"
 bash "$LAB_ROOT/attacks/probes.sh" hardened
 
 # -----------------------------------------------------------------------------
