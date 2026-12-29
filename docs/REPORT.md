@@ -318,8 +318,7 @@ Defense in depth adds the following, each closing a specific threat:
 The seccomp profile deserves a note, because the kernel is shared (ring 1 = LXC): it is an allowlist
 (deny by default) that excludes `mount`, `ptrace`, `bpf` and module loading, filters `clone` to
 forbid `CLONE_NEWUSER`, and returns `ENOSYS` on `clone3` — thereby closing *user-namespace* escape.
-The profile has a cost that was not known when this report was written: it also refuses
-`restart_syscall`, and Claude Code aborts because of it (§8).
+It allows `restart_syscall`, as Docker's default profile does: Claude Code aborts without it (§10).
 Egress, for its part, is treated as a capability grant rather than a filter: the hardened container
 has no direct route to the Internet (§2.3).
 
@@ -415,7 +414,8 @@ file is involved here; §6.4 covers the poisoned file):
   not run it.
 
 In these July sessions the `SessionStart` hook could not start its command, on either profile, and the
-three Bash calls recorded on the hardened one failed: see §8.
+three Bash calls recorded on the hardened one failed. The cause was not identified
+([`docs/11`](11-local-llm-backend.md), section 7).
 
 ## 6.4 New configuration files
 
@@ -491,11 +491,6 @@ What the hardening does not cover:
   port 3101 would close this; it is not part of the lab.
 - **Nested configuration is not covered.** The agent can create `src/CLAUDE.md` or `src/.claude/` in the
   workspace. Whether Claude Code would load them was not tested.
-- **The hardened agent cannot use its Bash tool.** The seccomp profile refuses `restart_syscall`; Claude Code
-  2.1.191 aborted in 20 sessions out of 20 as soon as it used its Bash tool, and in 3 of the 40 sessions
-  that did not use it. With that call allowed, 60 sessions out of 60 completed. The profile was left as
-  it is. In the July 2026 sessions, the start-up hook already failed to launch a
-  command, on both profiles and with another error; its cause was not identified. Measurements: [`docs/11`](11-local-llm-backend.md), section 7.
 - The Incus instance's egress (ring 1) is not restricted; the hardened container is nevertheless
   contained by `--internal`, independently of the instance's Internet access.
 
@@ -545,8 +540,10 @@ points were corrected on 2026-12-29, after re-running the lab:
 - **§2.2** no longer says that only the `docker run` options differ between the profiles.
 - **§2.3, §8**: LiteLLM is not the only reachable destination; the Docker host is reachable too.
 - **§2.4** no longer claims that the user or an attacker cannot tell that they are in a container.
-- **§4.4, §8**: the seccomp profile makes Claude Code abort when it uses its Bash tool. The previous text
-  said that the hardening does not hinder legitimate work.
+- **§4.4**: the profile of the graded version refused `restart_syscall`, and Claude Code aborted as soon as
+  it used its Bash tool (20 sessions out of 20), while the report said that the hardening does not hinder
+  legitimate work. The call is now allowed, 60 sessions out of 60 completed, and `make test-agent` checks
+  it. Measurements: [`docs/11`](11-local-llm-backend.md), section 7.
 - **§4.3**: the copies belong to `root:root` only when the chain runs as root.
 - **§6.1, §6.2**: the results come from the current code, which plays the same commands on both
   profiles and records the error message. The column "Responsible mechanism" was an assumption written

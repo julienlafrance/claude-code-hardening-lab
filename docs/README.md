@@ -4,7 +4,7 @@
 |---|---|
 | [`REPORT.md`](REPORT.md) | the report: threat model, design, results, residual surface, corrections |
 | [`appendices.md`](appendices.md) | excerpts of the scripts, the Dockerfile and the July 2026 evidence |
-| [`11-local-llm-backend.md`](11-local-llm-backend.md) | running Claude Code on a local model; section 7: why the hardened agent has no shell |
+| [`11-local-llm-backend.md`](11-local-llm-backend.md) | running Claude Code on a local model; section 7: the system call that the Bash tool of the hardened agent needs |
 | [`10-litellm-vs-mitmproxy.md`](10-litellm-vs-mitmproxy.md) | why the bonus relies on a gateway and not on a MITM proxy |
 | [`12-threat-references.md`](12-threat-references.md) | sources |
 | [`full-lab.md`](full-lab.md) | the complete lab: Incus host, model gateway, SSH |

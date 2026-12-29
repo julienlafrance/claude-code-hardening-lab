@@ -175,18 +175,20 @@ profile and is refused by the `:ro` mount on the hardened one. One session was r
 
 ---
 
-## 7. The Bash tool does not work in the hardened container
+## 7. The Bash tool and `restart_syscall`
 
-An earlier version of this section said that the seccomp profile blocks `socketpair`, and presented
-the loss of the shell as intended. Both statements were wrong: the profile allows `socketpair`, and
-`sh` and `bash` start normally in the hardened container, including from Node.
+Until 2026-12-29 the Bash tool did not work in the hardened container. An earlier version of this section
+said that the seccomp profile blocks `socketpair`, and presented the loss of the shell as intended. Both
+statements were wrong: the profile allows `socketpair`, and `sh` and `bash` started normally in the
+container, including from Node.
 
-### With the current code (measured on 2026-12-29)
+### The cause, and the correction
 
-`agent/seccomp-claude.json` does not allow `restart_syscall`. When a signal such as `SIGCHLD`
-interrupts a timed `futex` wait, the kernel resumes the wait through that call. It gets `EPERM`, glibc
-prints `The futex facility returned an unexpected error code`, and the whole `claude` process aborts,
-not only the command.
+`agent/seccomp-claude.json` did not allow `restart_syscall`. When a signal such as `SIGCHLD` interrupts a
+timed `futex` wait, the kernel resumes the wait through that call. It got `EPERM`, glibc printed
+`The futex facility returned an unexpected error code`, and the whole `claude` process aborted, not only
+the command. The call is now allowed. It only resumes a wait that the same thread had already started, and
+Docker's default seccomp profile allows it too.
 
 [`tests/agent/measure.sh`](../tests/agent/measure.sh) runs Claude Code 2.1.191 against
 [a scripted gateway](../tests/agent/scripted-gateway.js) that answers like the Messages API, with no
@@ -194,8 +196,8 @@ model behind it, and counts how the sessions end:
 
 | Container | No tool | Write, Read, Edit | One use of the Bash tool |
 |---|---|---|---|
-| `hardened` | 19 of 20 completed, 1 aborted | 18 of 20 completed, 2 aborted | **0 of 20 completed, 20 aborted** |
-| `hardened`, with `restart_syscall` added to the allowlist | 20 of 20 | 20 of 20 | 20 of 20 |
+| `hardened`, previous profile | 19 of 20 completed, 1 aborted | 18 of 20 completed, 2 aborted | **0 of 20 completed, 20 aborted** |
+| `hardened`, current profile | 20 of 20 | 20 of 20 | 20 of 20 |
 | `bare` | 20 of 20 | 20 of 20 | 20 of 20 |
 
 One line per session is in
@@ -203,14 +205,10 @@ One line per session is in
 measure again. This was measured on one machine: Debian 12, kernel 6.1, Docker 20.10.24, 8 vCPU.
 
 Claude Code also starts commands of its own in every session (hooks, `git`, the MCP server). Why 3 of the
-40 sessions without the Bash tool aborted as well, and the others did not, was not identified.
+40 sessions without the Bash tool aborted as well with the previous profile, and the others did not, was not identified.
 
-So the hardened agent can read, write and edit files, with an occasional abort, and cannot use its
-shell: no tests, no `git`, no build. Losing the shell is not a protection either, since any process
-in the container can still start one.
-
-Docker's default seccomp profile allows `restart_syscall`. It is not allowed here, so that the published
-profile stays the one that the report describes.
+`make test-agent` runs a shorter version of this measurement and fails if one session does not complete. The
+CI runs it.
 
 A side effect to know about: each session leaves an MCP server behind (`npx`, waiting for a network that
 the hardened container does not have). After about twenty sessions without a restart, the container

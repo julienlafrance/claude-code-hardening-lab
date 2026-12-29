@@ -84,7 +84,6 @@ SecurityOpt: seccomp
 }
 // Excluded (hence EPERM): mount, ptrace, bpf, perf_event_open, init_module,
 // kexec_*, swapon, reboot, pivot_root, setns, unshare, io_uring_*, memfd_create, mknod, seccomp…
-// Also absent: restart_syscall, which Claude Code needs (docs/11, section 7).
 ```
 
 ## A.3 Agent Dockerfile (`agent/Dockerfile`, condensed)

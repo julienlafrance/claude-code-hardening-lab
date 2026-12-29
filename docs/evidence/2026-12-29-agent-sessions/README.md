@@ -6,8 +6,8 @@ kernel 6.1, Docker 20.10.24, 8 vCPU, Claude Code 2.1.191, no model.
 
 | File | Container |
 |---|---|
-| [`hardened.tsv`](hardened.tsv) | hardened, seccomp profile of the repository |
-| [`hardened-restart-syscall-allowed.tsv`](hardened-restart-syscall-allowed.tsv) | hardened, `restart_syscall` added to the allowlist |
+| [`hardened.tsv`](hardened.tsv) | hardened, previous seccomp profile, without `restart_syscall` |
+| [`hardened-restart-syscall-allowed.tsv`](hardened-restart-syscall-allowed.tsv) | hardened, `restart_syscall` allowed, as in the current profile |
 | [`bare.tsv`](bare.tsv) | bare |
 
 To measure again, two to five minutes per file:
@@ -17,9 +17,9 @@ make demo
 tests/agent/measure.sh hardened 20        # writes evidence/agent-sessions-hardened.tsv
 tests/agent/measure.sh bare 20
 
-# the same with restart_syscall allowed (overwrites agent-sessions-hardened.tsv)
+# the same without restart_syscall (overwrites agent-sessions-hardened.tsv)
 docker run --rm -i --entrypoint jq claude-hardened:latest \
-  '.syscalls[0].names += ["restart_syscall"]' < agent/seccomp-claude.json > /tmp/allow-restart.json
-SECCOMP_PROFILE=/tmp/allow-restart.json ./run.sh 06
+  '.syscalls[0].names -= ["restart_syscall"]' < agent/seccomp-claude.json > /tmp/refuse-restart.json
+SECCOMP_PROFILE=/tmp/refuse-restart.json ./run.sh 06
 tests/agent/measure.sh hardened 20
 ```

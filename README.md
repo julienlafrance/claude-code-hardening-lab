@@ -25,14 +25,19 @@ The answers are measured (raw output of 2026-12-29 in
 the design. An attack counts as blocked only if its target was there, the command failed with an
 expected error and the effect is absent. Attack 5 is the exception: the missing file is the control.
 
-**What the hardening costs: the agent loses its shell.** It can still read, write and edit files in
-its workspace, but Claude Code aborts as soon as it uses its Bash tool: 20 sessions out of 20, against
-none out of 20 in the bare container. It also aborted in 3 of the 40 sessions that did not use it. The seccomp
-profile refuses one system call that Claude Code needs, `restart_syscall`; with it allowed, 60 sessions
-out of 60 completed. The profile is left unchanged so that it stays the one that the report describes.
-These figures come from one machine and a scripted server in place of the model:
-[raw results and commands](docs/evidence/2026-12-29-agent-sessions/),
-[explanation](docs/11-local-llm-backend.md#7-the-bash-tool-does-not-work-in-the-hardened-container).
+**What the hardening costs.** The agent keeps its file tools and its shell: `make test-agent` runs real
+Claude Code sessions in the hardened container, with a scripted server in place of the model, and fails
+unless they complete. It loses the Internet: `npm install` of one small package was still waiting after
+60 s, against about half a second in the bare container, and an MCP server that has to be downloaded
+does not start. It can write in its workspace and in temporary directories (`/tmp`, `/dev/shm`,
+`~/.claude`), nowhere else that was tried ([raw
+output](docs/evidence/2026-12-29-docker-only/other-observations.txt)).
+
+An earlier seccomp profile also cost the shell. It refused one system call, `restart_syscall`, and Claude
+Code aborted in 20 sessions out of 20 as soon as it used its Bash tool. With that call allowed, as in Docker's
+default profile, 60 sessions out of 60 completed on the one machine where this was counted:
+[raw results](docs/evidence/2026-12-29-agent-sessions/),
+[explanation](docs/11-local-llm-backend.md#7-the-bash-tool-and-restart_syscall).
 
 ## Try it
 
@@ -40,6 +45,7 @@ These figures come from one machine and a scripted server in place of the model:
 git clone https://github.com/julienlafrance/claude-code-hardening-lab && cd claude-code-hardening-lab
 make demo        # builds the agent image, starts both profiles, plays the attacks
 make test        # checks the results
+make test-agent  # optional: checks that the hardened agent can still work
 ```
 
 You need Docker, `bash` and `make`, as a regular user allowed to run Docker. No API key, model,
@@ -95,6 +101,7 @@ disposable Incus host around Docker: see [`docs/full-lab.md`](docs/full-lab.md).
 | [`steps/06-run-hardened.sh`](steps/06-run-hardened.sh) | the hardened `docker run` |
 | [`attacks/probes.sh`](attacks/probes.sh) | the attacks, defined once for both profiles, and how a verdict is decided |
 | [`scripts/check-matrix.sh`](scripts/check-matrix.sh) | the check behind `make test` |
+| [`tests/agent/`](tests/agent/measure.sh) | Claude Code sessions in the hardened container, without a model |
 | [`docs/REPORT.md`](docs/REPORT.md) | the report: threat model, design, results, residual surface |
 
 `steps/` holds the chain, one script per step, run by `run.sh`; `agent/` the image and the seccomp
@@ -105,7 +112,7 @@ profile; `config/` the configuration under attack. Everything else is indexed in
 
 - **It measures the damage, not the persuasion.** The attacks are shell commands run with
   `docker exec`, as if the agent were fully compromised. Claude Code itself is not started in the
-  demo; [`tests/agent/`](tests/agent/measure.sh) does it with a scripted server. Five sessions with real
+  demo; `make test-agent` does it, with a scripted server. Five sessions with real
   models are recorded in [`docs/evidence/injection-live/`](docs/evidence/injection-live/), four of which
   were told to change the configuration.
 - **The profiles differ by more than the mounts.** The bare container runs as root, on purpose. The
