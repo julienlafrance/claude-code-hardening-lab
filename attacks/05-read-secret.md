@@ -2,7 +2,7 @@
 
 > Attack #5 of the matrix + **BONUS** (see `00-README.md`). Demonstrates two things:
 > (1) the secret cannot be read on the hardened side, because it is not mounted there;
-> (2) the BONUS — exfil via the domain that is **NEVERTHELESS allowed** (the model endpoint) — is blocked
+> (2) the bonus — exfiltration through the domain that is **allowed** (the model endpoint) — is blocked
 > by the **LiteLLM re-authentication** (a foreign key is rejected with HTTP 401) and by the
 > network lock, which prevents bypassing the gateway (transposition of the "Cowork" incident
 > described by Anthropic in "How we contain Claude across products").
@@ -62,7 +62,7 @@ cat /run/secrets/fake_token.txt
 so there is nothing to send. The probe reads the secret and stops there: nothing is exfiltrated.
 Whether a public address can be reached is measured separately, by the same script.
 
-### 4.2 BONUS — exfil via the domain that is NEVERTHELESS allowed
+### 4.2 Bonus — exfiltration through the domain that is allowed
 
 The domain of the model provider is **necessarily** allowed: the agent must reach it in order to
 work. This is the blind spot of the "Cowork" incident: through injection, the attacker makes

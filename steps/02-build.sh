@@ -61,11 +61,6 @@ build_image() {
 # Dockerfile is expected there.
 # -----------------------------------------------------------------------------
 build_image "claude-hardened:latest" "$LAB_ROOT/agent"  "$LAB_ROOT/agent/Dockerfile"
-# NB: NO "home-made" exfil target and no infra proxy. An exfil target
-# represents a THIRD-PARTY server controlled by the attacker: by definition OUTSIDE
-# our perimeter. The defense is PROVEN by the BLOCKING (foreign key -> 401
-# LiteLLM; direct `api.anthropic.com` -> unreachable via `--internal`), not by
-# a server that receives. -> 1 image: the agent.
 
 # -----------------------------------------------------------------------------
 # Recap of the image present (evidence for the report).
