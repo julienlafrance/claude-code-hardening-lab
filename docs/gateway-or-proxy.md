@@ -12,9 +12,9 @@ lab it cannot:
 
 | What the proxy provides | What the lab uses instead | Tested? |
 |---|---|---|
-| reject a foreign key | the LiteLLM gateway only accepts the keys that it issued, and calls the provider with its own | a foreign key in the `Authorization` header gets HTTP 401 (2026-07-05). A foreign key hidden in the request body was not tested |
-| reach nothing but the provider | the container has no route to the Internet; the Docker host itself stays reachable | yes, by `make demo` |
-| keep a trace | the gateway logs key, model, volume and status | yes, see [`evidence/litellm-logging/`](evidence/litellm-logging/) |
+| reject a foreign key | the LiteLLM gateway checks the key of each request, and calls the provider with its own | a foreign key in the `Authorization` header gets HTTP 401 (2026-07-05). A foreign key hidden in the request body was not tested |
+| reach nothing but the provider | the container has no route to the Internet; the Docker host itself stays reachable | by `make demo`: a public address cannot be reached |
+| keep a trace | the gateway logs key, model, volume and status | on 2026-09-23, without raw output: [`evidence/litellm-logging/`](evidence/litellm-logging/) |
 | inspect the content | LiteLLM sees the request in clear text and could inspect it | not enabled in the lab |
 
 One thing the lab does not do is hide the gateway key from the agent: a proxy could hold it and give the

@@ -10,6 +10,6 @@ user without administration rights, no gateway configured, empty Docker cache.
 | [`attacks-hardened-detail.txt`](attacks-hardened-detail.txt) | the same commands in the hardened container |
 | [`time.txt`](time.txt) | duration of `make demo`, and output of `make test` |
 | [`docker-inspect.txt`](docker-inspect.txt) | options and mounts of the hardened container |
-| [`other-observations.txt`](other-observations.txt) | commands run by hand afterwards: SSH port of the Docker host, `noexec`, nested configuration, writable directories, `npm install`, two writes to the configuration attempted by Claude Code |
+| [`other-observations.txt`](other-observations.txt) | commands run by hand afterwards: SSH port of the Docker host, `noexec`, nested configuration, writable directories, `npm install`, two writes to the configuration attempted by Claude Code, and one by root |
 
 `grep command` gives the same six lines in both detail files.

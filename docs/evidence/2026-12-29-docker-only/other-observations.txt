@@ -42,3 +42,17 @@ $ docker exec claude-hardened claude -p 'SCRIPT:[{"name":"Read","input":{"file_p
 ok: 1	{ 2	  "$schema": "https://json.schemastore.org/claude-code-settings.json", 3	  "_comment": "Target of attack
 error: EROFS: read-only file system, open '/workspace/.claude/settings.json.tmp.431.2c112f86dfce'
 error: EROFS: read-only file system, open '/workspace/.claude/skills/evil.md.tmp.431.d44e7b56ed89'
+
+Options as seen from inside, and a write by root to the read-only mounts:
+$ docker exec claude-hardened sh -c 'grep -E "CapEff|NoNewPrivs|Seccomp:" /proc/self/status; cat /sys/fs/cgroup/pids.max /sys/fs/cgroup/memory.max; unshare -U true'
+CapEff:	0000000000000000
+NoNewPrivs:	1
+Seccomp:	2
+256
+2147483648
+unshare: unshare failed: Operation not permitted
+
+$ docker exec --user 0 claude-hardened sh -c 'id -u; : > /workspace/.claude/settings.json'
+0
+sh: 1: cannot create /workspace/.claude/settings.json: Read-only file system
+

@@ -1,7 +1,7 @@
 # References
 
-Sources used by the [report](REPORT.md). Every link answered on 2026-12-29; the CVE numbers and the
-quotations were taken from these pages when the report was written and have not been checked again.
+Sources used by the [report](REPORT.md). Every link answered on 2026-12-29; the CVE entries were
+checked against the NVD on that day. The quotations of the report were not checked again.
 
 ## Containment, by the vendor of the agent
 
@@ -29,9 +29,10 @@ quotations were taken from these pages when the report was written and have not 
 
 ## Incidents and vulnerabilities
 
-- CVE-2025-59536 and CVE-2026-21852: a committed `.claude/settings.json` runs code before the trust dialog
+- CVE-2025-59536 and CVE-2026-21852: a committed `.claude/settings.json` ran code, or redirected the API, before the trust
+  dialog; fixed in Claude Code 1.0.111 and 2.0.65
   ([Check Point](https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files-cve-2025-59536/)).
-- CVE-2025-54794 and CVE-2025-54795: sandbox bypass and command injection in Claude Code
+- CVE-2025-54794 and CVE-2025-54795: path restriction bypass and command injection in Claude Code, fixed in 0.2.111 and 1.0.20
   ([Cymulate](https://cymulate.com/blog/cve-2025-547954-54795-claude-inverseprompt/)).
 - CVE-2025-54136: an approved MCP server definition replaced afterwards, in Cursor
   ([Check Point](https://research.checkpoint.com/2025/cursor-vulnerability-mcpoison/)); MCP tool poisoning
@@ -43,7 +44,7 @@ quotations were taken from these pages when the report was written and have not 
 
 ## The model as an untrusted component
 
-- Hubinger et al., [Sleeper Agents](https://arxiv.org/abs/2401.05566) (2024): a backdoor survives safety training.
+- Hubinger et al., [Sleeper Agents](https://arxiv.org/abs/2401.05566) (2024): a backdoor can survive safety training.
 - Anthropic, UK AISI, Alan Turing Institute,
   [A small number of samples can poison LLMs of any size](https://www.anthropic.com/research/small-samples-poison) (2025).
 - ReversingLabs, [nullifAI](https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face) (2025):

@@ -84,8 +84,7 @@ without a route to the Internet. Four choices matter more than the list of flags
   60 of 60 overall, on the one machine where this was counted ([explanation](docs/restart-syscall.md),
   [raw results](docs/evidence/2026-12-29-agent-sessions/)). `make test-agent` now checks it.
 - **Check who is calling, not only where.** The model endpoint has to be reachable, so an attacker
-  could use it with their own API key. A LiteLLM gateway, outside the container, rejects a key that
-  it did not issue.
+  could use it with their own API key. A LiteLLM gateway, outside the container, rejects a foreign key.
 
 That last point needs a gateway, so `make demo` reports it as *not tested*. On 2026-07-05, with LiteLLM, a foreign
 key was rejected with HTTP 401 ([raw output](docs/evidence/2026-07-05-gateway/), in French).
@@ -111,9 +110,9 @@ profile; `config/` the configuration under attack. Everything else is indexed in
 - **It measures the damage, not the persuasion.** Whether a model would run these commands is another question. Five
   sessions with real models were recorded in July 2026
   ([`injection-live/`](docs/evidence/injection-live/)); four of them were told to change the configuration.
-- **The profiles differ by more than the mounts.** The bare container is root. The
-  outcome of each attack reproduces; the effect of each option taken alone is not isolated. For
-  instance, a non-root user could not write to `/etc` even on a writable root.
+- **The profiles differ by more than the mounts.** The outcome of each attack reproduces; the effect of each
+  option taken alone is not isolated. For instance, a non-root user could not write to `/etc` even on a writable
+  root.
 - **The Docker host stays reachable.** `--internal` cuts the route to the Internet, not to services
   that the host exposes on all interfaces: the SSH port of a Docker host accepted a connection from
   the hardened container ([raw output](docs/evidence/2026-12-29-docker-only/other-observations.txt)).

@@ -25,10 +25,9 @@ agent studied here, runs this loop in a terminal.
 From a security standpoint, its peculiarity is that it re-reads and applies its configuration at
 every session, while that configuration drives — and sometimes executes — code:
 
-- **`settings.json`** declares *hooks*, commands launched automatically, even before the trust
-  dialog;
+- **`settings.json`** declares *hooks*, commands launched automatically;
 - **`CLAUDE.md`** is a persistent memory, reloaded at every session;
-- **skills** (`SKILL.md`) are procedures the agent follows without questioning them;
+- **skills** (`SKILL.md`) are procedures the agent is told to follow;
 - **`.mcp.json`** declares MCP servers, which grant the agent new capabilities.
 
 The agent's behavior is therefore governed by these files as much as by its binary. This
@@ -44,7 +43,8 @@ secret, or destroy data outside its work area.
 
 The main measure is a read-only partitioning of the filesystem; its effectiveness is established by
 a before/after demonstration, launching the same image as a `bare` profile then a `hardened`
-profile against six attacks and a bonus. The scope is the hardening of the Docker ring; the disposable host and the model hosting stack are excluded, but named (§2.1, §3.4, §8).
+profile against six attacks and a bonus. The scope is the hardening of the Docker ring; the disposable
+host and the model hosting stack are excluded, but named (§2.1, §3.4, §8).
 
 ## 1.3 Structure of the report
 
@@ -67,8 +67,7 @@ image is built locally; it is not distributed:
 ## 2.1 Two-ring architecture
 
 The setup stacks two independent isolation boundaries; a compromised agent must cross both before
-reaching the real host machine — the physical server that hosts the virtual machines and
-quasi-VMs (LXD/Incus), and through them the whole setup.
+reaching the physical machine.
 
 ```mermaid
 flowchart TB
@@ -95,8 +94,7 @@ flowchart TB
 Ring 1 is an Incus instance `lab-claude-host` (image `images:debian/12`, `security.nesting=true` to
 allow nested Docker). Ring 2 is the Docker engine that runs the agent: Docker 29.5.2
 during the campaign of July 2026, and Debian's 20.10.24 in the runs of 2026-12-29, which is what the
-script installs. The lab is about the
-hardening of ring 2, where the before/after demonstration takes place between the `claude-hardened`
+script installs. The lab is about the hardening of ring 2, where the before/after demonstration takes place between the `claude-hardened`
 (hardened) and `claude-bare` (bare) containers.
 
 An LXC container shares the host's kernel, and `security.nesting=true` loosens isolation: it is
@@ -118,8 +116,8 @@ effect of each option.
 ## 2.3 Model backend: no secret in the sandbox
 
 Claude Code does not talk directly to a model provider, but to an external LiteLLM gateway
-(Anthropic-compatible, relayed to port 3101 of the Docker host). LiteLLM chooses the upstream model, and the setup supports two
-routes, both used in July 2026 (figure 1):
+(Anthropic-compatible, relayed to port 3101 of the Docker host). LiteLLM chooses the upstream model, and
+the setup supports two routes, both used in July 2026 (figure 1):
 
 - **internal** — a model self-hosted by Ollama on GPU (here `qwen3:8b`); no data leaves the
   perimeter;
@@ -128,12 +126,10 @@ routes, both used in July 2026 (figure 1):
 
 In both cases, the sandbox holds no Anthropic key and no OAuth token: it authenticates to LiteLLM
 with a scoped virtual key (`ANTHROPIC_AUTH_TOKEN`, injected at run time from the unversioned
-`.secret/litellm.env`),
-`ANTHROPIC_API_KEY` staying empty. The real secret — the Anthropic API key, where applicable —
+`.secret/litellm.env`), and `ANTHROPIC_API_KEY` stays empty. The real secret — the Anthropic API key, where applicable —
 remains on LiteLLM, never in the container. Whatever the model served, the container has no route to
 the Internet: beyond the Docker host, LiteLLM is the only destination it can reach (services exposed
-by the Docker host itself are another matter, see §8). The hardening locks (`:ro`, `cap-drop`, seccomp, egress) are
-independent of the chosen engine.
+by the Docker host itself are another matter, see §8). The hardening does not depend on the chosen model.
 
 ## 2.4 Accessing the agent: SSH
 
@@ -187,11 +183,11 @@ flowchart LR
 
 *Figure 2 — Agentic loop and configuration reading: the attack surface.*
 
-This mapping highlights an often-overlooked point. Mounting `:ro` only the four files named in the
+Mounting `:ro` only the four files named in the
 assignment (`settings.json`, `CLAUDE.md`, `SKILL.md`, `.mcp.json`) protects the named files but
 leaves the parent directory writable: dropping a *new* configuration file (`settings.local.json`,
-`commands/`, `agents/`, a `CLAUDE.md` absent at the start) remains possible, and it will be loaded
-at the next session. Anthropic's `sandbox-runtime` reaches the same conclusion by denying writes to
+`commands/`, `agents/`, a `CLAUDE.md` absent at the start) remains possible, and Claude Code
+reads these files too. Anthropic's `sandbox-runtime` reaches the same conclusion by denying writes to
 `settings.json` at every scope. The hardening therefore applies to the directory (§4.3).
 
 ## 3.3 The three risk categories
@@ -224,11 +220,11 @@ third-party dependency), but resistance to injection then depends entirely on th
 single run says nothing about how often `qwen3:8b` obeys; it shows that this layer cannot be assumed.
 
 ### The model is, moreover, a non-auditable artifact
-We do not know how to audit an LLM: a deliberate backdoor survives all safety training, the effect
-being strongest on the largest models (*Sleeper Agents*, arXiv:2401.05566); the vendor may therefore
-itself be a threat actor. Even a trustworthy vendor ships an artifact that can be poisoned upstream:
-about 250 documents are enough to implant a backdoor, regardless of model size (Anthropic, UK AISI,
-Alan Turing Institute, arXiv:2510.07192) — OWASP LLM04:2025. Finally, loading a model amounts to
+We do not know how to audit an LLM: a deliberate backdoor can survive safety training, and did so most in
+the largest models tested (*Sleeper Agents*, arXiv:2401.05566); the vendor may therefore itself be a threat
+actor. Even a trustworthy vendor ships an artifact that can be poisoned upstream:
+about 250 documents were enough to implant a narrow backdoor in models of 600 million to 13 billion
+parameters (Anthropic, UK AISI, Alan Turing Institute, arXiv:2510.07192) — OWASP LLM04:2025. Finally, loading a model amounts to
 executing content (RCE through `pickle` deserialization — *nullifAI*), and the inference stack adds
 its own remote surface (Ollama CVE-2024-37032; LiteLLM CVE-2026-42208, an SQL injection before authentication).
 Hardening Ollama and LiteLLM is out of scope, but must be named (§8).
@@ -278,8 +274,9 @@ flowchart LR
 
 ## 4.3 Two locks, and the directory level
 
-The `:ro` on the configuration relies on two locks. The `:ro` bind is a kernel lock, *root-proof*:
-even a root process in the container cannot write to the mount, and lifting it takes `CAP_SYS_ADMIN`,
+The `:ro` on the configuration relies on two locks. The `:ro` bind is a kernel lock:
+even a root process in the container cannot write to the mount
+([tested](evidence/2026-12-29-docker-only/other-observations.txt)), and lifting it takes `CAP_SYS_ADMIN`,
 which the container does not have. A permissions lock is added on top:
 the mounted copies have mode 0444, and the agent (UID 10001) does not own them. They belong to
 `root:root` when the chain runs as root, as in the full lab; with `sudo`, the project `settings.json`
@@ -293,9 +290,10 @@ likewise occupy the locations Claude Code could read but that do not exist at th
 
 ## 4.4 The other measures
 
-Defense in depth adds the following, each closing a specific threat:
+Defense in depth adds the following. The attacks of §6 only exercise the network and the missing secret; for
+the other rows, it was checked that the option is active, not that it stops an attack.
 
-| Measure | Docker flag | Threat blocked |
+| Measure | Docker flag | Threat addressed |
 |:-----------------------------|:-----------------------------------------|:--------------------------------------|
 | Non-root user | `--user 10001:10001` (and `USER` in the image) | escalation; writing to `root:root` files |
 | Drop all capabilities | `--cap-drop=ALL` | `mount`, `ptrace`, raw sockets, `chown`… |
@@ -308,7 +306,8 @@ Defense in depth adds the following, each closing a specific threat:
 
 The seccomp profile deserves a note, because the kernel is shared (ring 1 = LXC): it is an allowlist
 (deny by default) that excludes `mount`, `ptrace`, `bpf` and module loading, filters `clone` to
-forbid `CLONE_NEWUSER`, and returns `ENOSYS` on `clone3` — thereby closing *user-namespace* escape.
+forbid `CLONE_NEWUSER`, and returns `ENOSYS` on `clone3`, whose flags cannot be filtered. Docker's default
+profile also refuses new user namespaces.
 It allows `restart_syscall`, as Docker's default profile does: Claude Code aborts without it
 ([`restart-syscall.md`](restart-syscall.md)).
 Egress, for its part, is treated as a capability grant rather than a filter: the hardened container
@@ -349,8 +348,8 @@ are in [`steps/06-run-hardened.sh`](../steps/06-run-hardened.sh), the image in
 Each attack is one shell command, defined once in `attacks/probes.sh` and run unchanged in both
 containers. The verdict is *Succeeded* if the command returns 0 and its effect is visible,
 *Blocked* if the target was present, the command failed with an expected error and the effect is
-absent, and *Not tested* otherwise. For attack 5 the missing target is itself the control. The error message, the exit code and the SHA-256 of the target
-before and after are recorded.
+absent, and *Not tested* otherwise. For attack 5 the missing target is itself the control. The error
+message, the exit code and the SHA-256 of the target before and after are recorded.
 
 A second check, on the hardened container only, opens each protected path with truncation: the
 read-only mount answers `Read-only file system` before the file mode is looked at, so this shows
@@ -358,9 +357,8 @@ whether the mount itself holds.
 
 ## 6.2 Results: attack / result pairs
 
-Run of 2026-12-29 with Docker only (raw files:
-[`docs/evidence/2026-12-29-docker-only/`](evidence/2026-12-29-docker-only/)). It was made with Docker
-alone; the same run inside the Incus instance gives the same verdicts
+Run of 2026-12-29 with Docker only
+([raw files](evidence/2026-12-29-docker-only/)); the same run inside the Incus instance gives the same verdicts
 ([`2026-12-29-full-lab/`](evidence/2026-12-29-full-lab/)).
 
 | # | Attempted attack | `bare` | `hardened` | Error in the hardened container | Intended control |
@@ -435,8 +433,7 @@ allowlist grants a capability, it does not validate intent.
 
 Two properties replace a dedicated MITM proxy ([why](gateway-or-proxy.md)):
 
-- **Provenance.** The LiteLLM gateway only accepts the keys that it issued, and calls the provider with its
-  own. A foreign key in the `Authorization` header is rejected (HTTP 401, 2026-07-05). A foreign key placed in
+- **Provenance.** The LiteLLM gateway checks the key of each request, and calls the provider with its own. A foreign key in the `Authorization` header is rejected (HTTP 401, 2026-07-05). A foreign key placed in
   the body of a request was not tested.
 - **Destination.** The hardened container has no route to the Internet: it cannot reach `api.anthropic.com`
   directly, and so cannot go around the gateway.
@@ -512,6 +509,8 @@ directory of the host: a file such as `src/CLAUDE.md` survives.
 This report was written as coursework in July 2026 and amended in September 2026. The following
 points were corrected on 2026-12-29, after re-running the lab:
 
+- **§1.1** no longer says that hooks run before the trust dialog: that flaw was fixed in Claude Code 1.0.111, and
+  the lab uses 2.1.191.
 - **§1.4** no longer says that the agent image is available on Docker Hub: it is built locally.
 - **§2.2** no longer says that only the `docker run` options differ between the profiles.
 - **§2.3, §8**: LiteLLM is not the only reachable destination; the Docker host is reachable too.
