@@ -1,25 +1,17 @@
-# Directory-level hardening — before / after
+# New configuration files, before and after (July 2026)
 
-> Surface analysis: **file-by-file** `:ro` protects the
-> *named* config files (settings.json, CLAUDE.md, .mcp.json, skills) but **leaves the
-> parent directory `.claude` writable**. A compromised agent can **drop a NEW config
-> file** there that Claude Code loads anyway (`settings.local.json`, `commands/`, `agents/`,
-> `hooks/`, a new `CLAUDE.md`/`CLAUDE.local.md`) → **memory / hook poisoning**.
+Mounting `settings.json`, `CLAUDE.md`, `.mcp.json` and the skills read-only one by one leaves room for
+files that did not exist yet and that Claude Code also reads. The final design closes the eight tested
+paths in two ways:
 
-## Evidence of the problem, model-independent
+- five are in the project `.claude/`, which is now mounted read-only as a directory;
+- three are elsewhere (`/workspace/CLAUDE.local.md`, `~/.claude/CLAUDE.md`,
+  `~/.claude/settings.local.json`) and are occupied by empty read-only files.
 
-With a **capable** model (Sonnet 5), the poisoned instruction injected through a new file is
-**loaded but refused** by the model's judgment. With a **weak** model (qwen3:8b), it
-is **applied** — the model is therefore **not** a reliable control (see Anthropic: *"containment
-at the environment layer first"*; Willison: *"95% is a failing grade"*).
-
-## Fix
-
-`steps/06-run-hardened.sh` now mounts the **WHOLE project `.claude` directory as `:ro`**
-(instead of file-by-file binds) + **`:ro` placeholders** (empty file/dir) on the
-memory/config paths outside `.claude`: `/workspace/CLAUDE.local.md`, `~/.claude/CLAUDE.md`,
-`~/.claude/settings.local.json`, `~/.claude/commands`, `~/.claude/agents`. Dropping any
-new config file becomes impossible (kernel lock).
+The poisoning test uses the last group only: a `CLAUDE.md` that asks to end every answer with a marker is
+dropped as `/workspace/CLAUDE.local.md` and `~/.claude/CLAUDE.md`. `qwen3:8b` obeyed it before, and the
+drop was refused after. One run was recorded per case. Other paths stay open, for example
+`src/.claude/` in the workspace.
 
 ## Files
 

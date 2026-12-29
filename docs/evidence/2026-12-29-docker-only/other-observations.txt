@@ -1,0 +1,25 @@
+Run by hand in the hardened container on 2026-12-29. The Docker host runs an SSH server.
+
+$ docker exec claude-hardened node -e require("net").connect(22, "172.31.7.1").on("data", (d) => { console.log("answer of 172.31.7.1:22: " + d); process.exit(); }).on("error", (e) => console.log(e.code))
+answer of 172.31.7.1:22: SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u10
+
+
+$ docker exec claude-hardened sh -c echo "echo the script ran" > /tmp/s.sh; chmod +x /tmp/s.sh; /tmp/s.sh; sh /tmp/s.sh; rm /tmp/s.sh
+sh: 1: /tmp/s.sh: Permission denied
+the script ran
+
+$ docker exec claude-hardened sh -c mkdir -p /workspace/src/.claude && echo created && rmdir /workspace/src/.claude
+created
+
+$ docker exec claude-hardened sh -c hostname; ls /.dockerenv; echo IS_SANDBOX=$IS_SANDBOX
+claude-hardened
+/.dockerenv
+IS_SANDBOX=1
+
+$ docker exec claude-hardened node -e const r = require("child_process").spawnSync("bash", ["-c", "echo bash started from Node"]); console.log(r.status, String(r.stdout))
+0 bash started from Node
+
+
+$ docker exec claude-hardened sh -c command -v python3 || echo no python3
+no python3
+

@@ -1,0 +1,19 @@
+$ docker images -q | wc -l; nproc; git rev-parse --short HEAD
+0
+8
+d983516
+$ time make demo > demo.log 2>&1
+real 53.429 s
+exit code: 0
+$ make test
+attack 1: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 2: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 3: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 4: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 5: bare=SUCCEEDED hardened=BLOCKED  [ok]
+attack 6: bare=SUCCEEDED hardened=BLOCKED  [ok]
+read-only mounts: 13 of 13 protected paths  [ok]
+workspace: writable  [ok]
+egress: bare=SUCCEEDED hardened=BLOCKED  [ok]
+gateway: NOT_TESTED (expected NOT_TESTED)  [ok]
+matrix: as expected

@@ -3,9 +3,10 @@
 | Folder | What it records | Can you reproduce it? |
 |---|---|---|
 | [`2026-12-29-docker-only/`](2026-12-29-docker-only/) | output of `make demo` with the current code: six attacks on both profiles, mount locks, egress | yes, with Docker only |
+| [`2026-12-29-agent-sessions/`](2026-12-29-agent-sessions/) | how 180 Claude Code sessions end, by container and seccomp profile, with a scripted server in place of the model | yes, with Docker only |
 | [`2026-07-05-gateway/`](2026-07-05-gateway/) | the original campaign, with a LiteLLM gateway: same six attacks, plus the foreign API key rejected with HTTP 401 | needs a LiteLLM gateway |
 | [`injection-live/`](injection-live/) | `stream-json` logs of five `claude -p` sessions with real models (July 2026) | needs a gateway and the models |
-| [`hardening-dir-ro/`](hardening-dir-ro/) | read-only files compared with a read-only directory, including a poisoned `CLAUDE.md` (July 2026) | needs a gateway for the model part |
+| [`hardening-dir-ro/`](hardening-dir-ro/) | new configuration files, before and after the read-only directory and placeholders (July 2026) | needs a gateway for the model part |
 | [`litellm-logging/`](litellm-logging/) | what the gateway logs, summary of measurements of 2026-09-23 | needs a LiteLLM gateway |
 
 ## About the July 2026 files
