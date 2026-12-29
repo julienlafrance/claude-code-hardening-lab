@@ -57,12 +57,13 @@ CONFIG="$(ensure_runtime_config hardened)"
 info "Configuration copy mounted read-only: $CONFIG"
 
 # dropbear refuses an authorized_keys file that its user does not own or that others can write.
-if [[ -f "$CONFIG/ssh-authorized_keys" ]]; then
-  chown 10001:10001 "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
-  chmod 600          "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
-else
-  warn "No $CONFIG/ssh-authorized_keys: SSH access will not work."
+# Without a key, an empty file is mounted: Docker would create a directory for a missing one.
+if [[ ! -f "$CONFIG/ssh-authorized_keys" ]]; then
+  info "No config/ssh-authorized_keys: the container will refuse every SSH session."
+  : >"$CONFIG/ssh-authorized_keys"
 fi
+chown 10001:10001 "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
+chmod 600 "$CONFIG/ssh-authorized_keys" 2>/dev/null || true
 
 # The agent (UID 10001) must be able to write to its workspace. Without root on the host,
 # chown is refused: open the permissions of this test directory instead.

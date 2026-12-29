@@ -1,7 +1,7 @@
 # How Claude Code sessions end, 2026-12-29
 
 One line per session: container, kind of session, outcome, exit code, number of tool results, and the first
-line that Claude Code printed outside its JSON output, or the proof that the command ran. Debian 12,
+line that Claude Code printed outside its JSON output, or the user that the Bash command ran as. Debian 12,
 kernel 6.1, Docker 20.10.24, 8 vCPU, Claude Code 2.1.191, no model.
 
 | File | Container |

@@ -26,8 +26,8 @@ the design. An attack counts as blocked only if its target was there, the comman
 expected error and the effect is absent. Attack 5 is the exception: the missing file is the control.
 
 **What the hardening costs: the agent loses its shell.** It can still read, write and edit files in
-its workspace, but Claude Code aborts as soon as it runs a command: 20 sessions out of 20, against none
-out of 20 in the bare container. It also aborted in 3 of the 40 sessions that ran no command. The seccomp
+its workspace, but Claude Code aborts as soon as it uses its Bash tool: 20 sessions out of 20, against
+none out of 20 in the bare container. It also aborted in 3 of the 40 sessions that did not use it. The seccomp
 profile refuses one system call that Claude Code needs, `restart_syscall`; with it allowed, 60 sessions
 out of 60 completed. The profile is left unchanged so that it stays the one that the report describes.
 These figures come from one machine and a scripted server in place of the model:

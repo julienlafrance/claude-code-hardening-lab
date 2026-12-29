@@ -21,7 +21,6 @@ install:
 	@$(RUN) 02-build
 
 demo:
-	@test -f "$(LAB_ROOT)/config/ssh-authorized_keys" || cp "$(LAB_ROOT)/config/ssh-authorized_keys.example" "$(LAB_ROOT)/config/ssh-authorized_keys"
 	@SKIP_INCUS=1 $(RUN) all
 
 test:

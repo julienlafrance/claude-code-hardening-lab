@@ -5,6 +5,8 @@
 .env
 *.pem
 *.key
+*.secret
+secrets/
 
 # Each user puts their own public key here.
 config/ssh-authorized_keys

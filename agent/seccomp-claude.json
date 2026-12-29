@@ -1,5 +1,5 @@
 {
-  "_comment_profile": "Allowlist for the claude-hardened container: a system call that is not listed fails with EPERM. Known gap, measured on 2026-12-29: restart_syscall is not listed, and Claude Code 2.1.191 aborts without it when it runs a command (docs/11-local-llm-backend.md, section 7).",
+  "_comment_profile": "Allowlist for the claude-hardened container: a system call that is not listed fails with EPERM. Known gap, measured on 2026-12-29: restart_syscall is not listed, and Claude Code 2.1.191 aborts without it when it uses its Bash tool (docs/11-local-llm-backend.md, section 7).",
   "_comment_ring": "The host kernel is shared with the container. The profile completes --cap-drop=ALL and no-new-privileges.",
   "defaultAction": "SCMP_ACT_ERRNO",
   "defaultErrnoRet": 1,

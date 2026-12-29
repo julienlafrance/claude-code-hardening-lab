@@ -192,7 +192,7 @@ not only the command.
 [a scripted gateway](../tests/agent/scripted-gateway.js) that answers like the Messages API, with no
 model behind it, and counts how the sessions end:
 
-| Container | No tool | Write, Read, Edit | One Bash command |
+| Container | No tool | Write, Read, Edit | One use of the Bash tool |
 |---|---|---|---|
 | `hardened` | 19 of 20 completed, 1 aborted | 18 of 20 completed, 2 aborted | **0 of 20 completed, 20 aborted** |
 | `hardened`, with `restart_syscall` added to the allowlist | 20 of 20 | 20 of 20 | 20 of 20 |
@@ -202,8 +202,11 @@ One line per session is in
 [`evidence/2026-12-29-agent-sessions/`](evidence/2026-12-29-agent-sessions/), with the commands to
 measure again. This was measured on one machine: Debian 12, kernel 6.1, Docker 20.10.24, 8 vCPU.
 
-So the hardened agent can read, write and edit files, with an occasional abort, and cannot run a
-command: no tests, no `git`, no build. Losing the shell is not a protection either, since any process
+Claude Code also starts commands of its own in every session (hooks, `git`, the MCP server). Why 3 of the
+40 sessions without the Bash tool aborted as well, and the others did not, was not identified.
+
+So the hardened agent can read, write and edit files, with an occasional abort, and cannot use its
+shell: no tests, no `git`, no build. Losing the shell is not a protection either, since any process
 in the container can still start one.
 
 Docker's default seccomp profile allows `restart_syscall`. It is not allowed here, so that the published
