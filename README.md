@@ -130,7 +130,8 @@ Written by Julien Lafrance as coursework for DATA707 (*Cybersecurity for Big Dat
 Paris, 2026). The assignment asked for a Claude Code agent hardened with Docker, read-only protection
 of four files (`settings.json`, `CLAUDE.md`, `SKILL.md`, `.mcp.json`), a before/after demonstration
 and a proposed fix for exfiltration through an allowed domain. Locking the whole directory and
-re-creating the container periodically go beyond it. The report was corrected after submission; the
+re-creating the container periodically go beyond it. In December 2026 the lab was reworked for
+publication with AI coding agents, under his direction. The report was corrected after submission; the
 changes are listed in [its last section](docs/REPORT.md#10-corrections-since-the-graded-version).
 
 The Node.js base image, `@anthropic-ai/claude-code`, `dumb-init` and `dropbear` are downloaded at
