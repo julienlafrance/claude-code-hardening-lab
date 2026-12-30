@@ -35,7 +35,8 @@ tried ([raw output](docs/evidence/2026-12-29-docker-only/other-observations.txt)
 ## Try it
 
 ```bash
-git clone https://github.com/julienlafrance/claude-code-hardening-lab && cd claude-code-hardening-lab
+git clone https://github.com/julienlafrance/claude-code-hardening-lab
+cd claude-code-hardening-lab
 make demo        # builds the agent image, starts both containers, runs the attacks
 make test        # checks the results
 make test-agent  # optional: checks that the hardened agent can still work
